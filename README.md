@@ -12,6 +12,7 @@
 | postgres-exporter-keycloak | `postgres-exporter-keycloak` | Prometheus용 DB exporter |
 | auth-relay | `auth-relay` | 챗봇 로그인 중계(`sandol-auth-relay` 서브모듈) |
 | db-backup | `sandol-auth-db-backup` | Keycloak 기동 전 `pg_dump` one-shot. 실패하면 keycloak이 뜨지 않음(fail-closed) |
+| alloy (profile `standalone`) | `sandol-auth-alloy` | 별도 서버에서만. sandol-auth 로그·cAdvisor 지표를 메인 서버 Loki·Prometheus로 전송(`config/alloy/config.alloy`) |
 
 | 파일 | 용도 |
 | --- | --- |
@@ -37,7 +38,7 @@ cp <기존>/sandol-auth-relay/.env sandol-auth-relay/.env   # auth-relay 설정
 ## 필요한 파일
 
 - `.env`: `.env.example` 참고. `COMPOSE_PROJECT_NAME`은 넣지 않습니다(`name: sandol-auth`를 덮어씁니다).
-- `sandol-auth-relay/.env`: auth-relay 설정(서브모듈 README 참고).
+- `sandol-auth-relay/.env`: auth-relay 설정(서브모듈 README 참고). `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`(= kakao-bot `RELAY_ISSUE_LINK_SECRET`) 필수. `ISSUE_LINK_AUTH_MODE`는 compose가 `enforce`로 덮어씁니다.
 - `${SANDOL_DATA_DIR}/auth-relay/clients.json`: auth-relay 클라이언트 목록(읽기 전용 마운트).
 
 ## 단독 기동(새 서버)
@@ -52,7 +53,8 @@ docker compose up -d
 - keycloak 8080과 auth-relay 8000을 `${AUTH_BIND_ADDR:-127.0.0.1}`에 publish합니다(기본 루프백이라 외부에서 안 보임, colocated에서도 동일). 관리 포트 9000은 publish하지 않습니다.
 - 메인 서버가 닿게 하려면 `AUTH_BIND_ADDR`를 메인 서버와 통신하는 사설 IP로 바꾸고, 방화벽에서 **8080·8000은 메인 서버 IP만 허용**합니다(둘 다 인증 없이 앞단 프록시를 신뢰하는 구성이라 공개 금지).
 - `KC_PROXY_TRUSTED_ADDRESSES`(`KEYCLOAK_EDGE_SUBNET` 값)는 Keycloak에 접속하는 메인 서버 gateway의 출발지 주소여야 합니다. 분리 시 `<메인 서버 사설IP>/32`로 설정합니다. 틀리면 X-Forwarded-* 헤더를 신뢰하지 않아 issuer·리다이렉트가 어긋납니다.
-- 메인 서버 쪽 설정: gateway `KEYCLOAK_UPSTREAM=<인증 서버 사설IP>:8080`, `AUTH_RELAY_UPSTREAM=<인증 서버 사설IP>:8000`, kakao-bot `AUTH_RELAY_URL=http://<인증 서버 사설IP>:8000/relay` 또는 공개 HTTPS `https://<인증 도메인>/relay`(issue_login_link는 HMAC 요청 서명 필수, 공개 경로는 gateway 차단 해제 후 사용 가능; [docs/migration.md](docs/migration.md)).
+- 메인 서버 쪽 설정: gateway `KEYCLOAK_UPSTREAM=<인증 서버 사설IP>:8080`, `AUTH_RELAY_UPSTREAM=<인증 서버 사설IP>:8000`, kakao-bot `AUTH_RELAY_URL=http://<인증 서버 사설IP>:8000/relay` 또는 공개 HTTPS `https://<인증 도메인>/relay`(issue_login_link는 HMAC 요청 서명 필수, compose가 relay에 `ISSUE_LINK_AUTH_MODE=enforce`를 고정; [docs/migration.md](docs/migration.md)).
+- 로그·지표 전송: `.env`에 `COMPOSE_PROFILES=standalone`, `LOKI_URL=http://<메인IP>:3100/loki/api/v1/push`, `PROMETHEUS_REMOTE_WRITE_URL=http://<메인IP>:9090/api/v1/write`를 넣고 `docker compose up -d`하면 alloy가 함께 뜹니다(둘 중 하나라도 비면 alloy 기동 실패). 메인 서버에서 Loki 3100·Prometheus 9090을 인증 서버 IP에만 열어야 합니다(루트 compose는 현재 두 포트를 publish하지 않음). 라벨 `collector="sandol-auth"`로 구분됩니다. 같은 서버(colocated)에서는 켜지 않습니다(루트 alloy가 이미 수집해 중복).
 - `KC_PUBLIC_URL`(예: `https://sandori.kr/auth`)이 issuer를 정합니다. 바꾸면 기존 토큰의 issuer가 달라집니다.
 
 ## 같은 서버에서 루트와 함께 기동(colocated)
