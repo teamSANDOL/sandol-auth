@@ -3,12 +3,19 @@
 Keycloak 스택을 루트 compose(`tuk_sandol_team`)에서 이 레포의 독립 프로젝트로 옮기는 절차입니다. 볼륨은 그대로 두고 컨테이너만 바꾸므로 데이터는 이동하지 않습니다.
 서버 경로 예: 루트 `~/tuk_sandol_team`, 이 레포 `~/sandol-auth`.
 
+## 예상 다운타임과 사전 공지
+
+- 전환 2단계(루트 Keycloak 삭제)부터 3단계 keycloak healthy까지 **로그인·토큰 갱신 불가**. healthcheck interval이 1m30s라 90초 이상 걸릴 수 있습니다(테스트 서버 실측 약 65초).
+- 4단계 루트 `up -d`에서 gateway·meal·kakao-bot 등이 재생성되는 동안 **전체 응답 불가**(테스트 서버 실측 약 30초).
+- 합계 수 분 안쪽이지만, 이용자가 적은 시간대로 점검 창을 잡고 카카오 채널·공지로 미리 알립니다(아래 사전 준비 0단계).
+
 ## 사전 준비
 
+0. **사전 공지**: 점검 시각과 예상 중단(로그인 수 분, 전체 응답 1분 안쪽)을 공지합니다.
 0. **엔진 버전**: 이 레포 compose는 healthcheck `start_interval`을 쓰지 않으므로 엔진 버전 제약이 없습니다.
 1. 루트 레포를 `git fetch`만 해 둡니다. **`pull`·checkout은 하지 않습니다**(Keycloak 서비스가 제거된 compose가 작업 트리에 들어오면 아래 2단계가 컨테이너 이름이 아니라 서비스 이름이라 실패합니다). 전환 4단계에서 받습니다.
 2. 이 레포를 clone하고 서브모듈을 초기화합니다(README 참고).
-3. `.env`를 만듭니다. 루트 `.env`에서 `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `PG_EXPORTER_PASSWORD`, `SANDOL_DATA_DIR`, `BACKUP_KEEP`, `KC_PUBLIC_URL`, `KEYCLOAK_EDGE_SUBNET`을 같은 값으로 복사합니다. 루트에 `KC_PUBLIC_URL`이 없으면 루트 compose 기본값과 같은 `https://<SERVICE_DOMAIN>/auth`를 넣습니다(값이 다르면 issuer가 바뀌어 전원 재로그인). `COMPOSE_PROJECT_NAME`은 복사하지 않습니다.
+3. `.env`를 만듭니다. 루트 `.env`에서 `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `PG_EXPORTER_PASSWORD`, `SANDOL_DATA_DIR`, `BACKUP_KEEP`, `KC_PUBLIC_URL`, `KEYCLOAK_EDGE_SUBNET`을 같은 값으로 **복사**합니다(이동 아님: 롤백 기간에는 루트 `.env`의 `KC_DB_*`·`KEYCLOAK_ADMIN_*`·`KC_PUBLIC_URL`을 지우지 않습니다. 롤백 대상 compose의 db-backup이 `KC_DB_USERNAME:?`로 실패하고 keycloak issuer가 달라집니다). 루트에 `KC_PUBLIC_URL`이 없으면 루트 compose 기본값과 같은 `https://<SERVICE_DOMAIN>/auth`를 넣습니다(값이 다르면 issuer가 바뀌어 전원 재로그인). `COMPOSE_PROJECT_NAME`은 복사하지 않습니다.
 4. 이름을 확인해 `.env`에 반영합니다: `docker volume ls | grep keycloak`(`KEYCLOAK_DB_VOLUME`, `KEYCLOAK_DATA_VOLUME`), `docker network ls | grep sandol`(`SANDOL_NETWORK_NAME`).
 5. `sandol-auth-relay/.env`를 루트의 같은 파일에서 복사합니다. 이 compose는 auth-relay에 `ISSUE_LINK_AUTH_MODE=enforce`를 고정하므로 `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`이 kakao-bot `RELAY_ISSUE_LINK_SECRET`과 같은 값으로 들어 있어야 합니다(없거나 다르면 로그인 링크 발급이 401).
    `.env`에 `COMPOSE_FILE=docker-compose.yml:docker-compose.colocated.yml`(`.env.example` 기본값)이 있는지 확인합니다. 없으면 평범한 `docker compose up -d`가 오버라이드 없이 떠서 keycloak·auth-relay가 루트 네트워크에서 빠집니다. 새 서버 단독 기동 시에는 이 줄을 제거합니다.
@@ -16,6 +23,14 @@ Keycloak 스택을 루트 compose(`tuk_sandol_team`)에서 이 레포의 독립 
 7. 운영 배포 전 확인: (a) 운영 kakao-bot `.env`의 `AUTH_RELAY_URL`이 사설망 직접(`http://auth-relay:8000/relay`) 또는 공개 HTTPS(`https://<도메인>/relay`)인지, (b) kakao-bot `RELAY_ISSUE_LINK_SECRET`과 relay `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`이 같은지(값은 출력하지 말고 `sha256sum`으로 비교), (c) 현재 relay 로그에 `issue_login_link auth ok`가 있고 `auth rejected`·`auth failed`가 없는지(`docker logs auth-relay 2>&1 | grep -c 'issue_login_link auth'`).
 8. 점검 창 동안 메인 서버 kakao-bot `.env`에 `KC_TOKEN_PURGE_ENABLED=false`를 넣고 kakao-bot을 재시작합니다. issuer 불일치 등으로 `invalid_grant`가 나도 저장된 토큰이 지워지지 않아, 설정만 고치면 복구됩니다. 모든 확인을 마친 뒤 `true`로 되돌리고 다시 재시작합니다(전환·분리 각각, 마지막 단계에 포함).
 9. 전환 전 refresh_token을 받아 둡니다(아래 "refresh_token 갱신 확인"의 1단계). 이 파일은 확인이 끝나면 삭제합니다.
+10. **이미지 준비·확인**(다운타임 전): 서버에 옛 `sandol-auth-relay:latest`가 있으면 `up -d`가 그 이미지를 그대로 써서 `ISSUE_LINK_AUTH_MODE=enforce`가 무시됩니다(HMAC 검증 코드 없음). 서브모듈에서 빌드하고 확인합니다.
+    ```bash
+    docker compose build auth-relay
+    docker compose pull keycloak-db keycloak postgres-exporter-keycloak db-backup
+    # f978409 이상이면 request_signing.py가 있다(옛 이미지는 없음, 테스트 서버에서 확인). 없으면 전환하지 않는다
+    docker run --rm --entrypoint sh sandol-auth-relay:latest -c 'test -f /app/app/utils/request_signing.py' && echo RELAY_IMAGE_OK   # .env TAG를 바꿨으면 그 태그
+    ```
+    빌드는 `sandol-auth-relay:latest` 태그를 덮어쓰지만 실행 중인 루트 auth-relay 컨테이너에는 영향이 없습니다. 3단계 뒤에는 5단계의 "미서명 401"로 다시 확인합니다.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.colocated.yml config -q   # 이 레포에서. 오류 없어야 함
@@ -48,7 +63,7 @@ docker compose -f docker-compose.yml -f docker-compose.colocated.yml config -q  
    docker rm keycloak auth-relay postgres-exporter-keycloak keycloak-db   # docker rm -v, docker volume rm 금지
    docker volume ls | grep keycloak     # 두 볼륨이 남아 있어야 함
    ```
-3. **sandol-auth를 colocated로 기동**: 컨테이너 이름이 같아 2단계 전에는 충돌합니다. Keycloak이 healthy가 될 때까지 약 1~2분 걸립니다(`db-backup`이 먼저 `keycloak.dump`를 만듭니다).
+3. **sandol-auth를 colocated로 기동**(사전 준비 10단계의 `RELAY_IMAGE_OK` 확인 후): 컨테이너 이름이 같아 2단계 전에는 충돌합니다. Keycloak이 healthy가 될 때까지 약 1~2분 걸립니다(`db-backup`이 먼저 `keycloak.dump`를 만듭니다).
    ```bash
    cd ~/sandol-auth
    docker compose -f docker-compose.yml -f docker-compose.colocated.yml up -d
@@ -73,13 +88,13 @@ docker compose -f docker-compose.yml -f docker-compose.colocated.yml config -q  
 
 ## 롤백
 
-문제가 있으면 sandol-auth를 내리고 루트의 이전 compose로 되돌립니다. 볼륨은 그대로이므로 데이터 손실이 없습니다.
+문제가 있으면 sandol-auth를 내리고 루트의 이전 compose로 되돌립니다. 볼륨은 그대로이므로 데이터 손실이 없습니다. 루트 `.env`에 `KC_DB_*`·`KEYCLOAK_ADMIN_*`·`KC_PUBLIC_URL`이 남아 있어야 합니다(없으면 이전 compose의 db-backup이 실패해 Keycloak이 뜨지 않음). 테스트 서버에서 이 절차로 수동 개입 없이 복귀를 확인했습니다.
 
 ```bash
 cd ~/sandol-auth
 docker compose -f docker-compose.yml -f docker-compose.colocated.yml down      # -v 금지
 cd ~/tuk_sandol_team
-git checkout <롤백 대상 커밋>              # Keycloak 서비스가 있는 docker-compose.yml. amqp healthcheck 수정(TASK-195)이 들어 있는 커밋(아래 주의)
+git checkout <롤백 대상 커밋>              # Keycloak 서비스가 있는 docker-compose.yml(아래 설명)
 git submodule update --init
 docker compose up -d
 ```
