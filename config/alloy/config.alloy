@@ -1,0 +1,117 @@
+// sandol-auth 전용 alloy 설정. 별도 서버에서 compose profile "standalone"으로만 켠다.
+// 원본: sandol-log-manager config/alloy/config.alloy(b49d879). 수집 대상만 sandol-auth로 좁혔다.
+// ###############################
+// #### Metrics Configuration ####
+// ###############################
+
+prometheus.exporter.cadvisor "sandol_docker_metrics" {
+  docker_host = "unix:///var/run/docker.sock"
+  storage_duration = "5m"
+}
+
+
+// Configure a prometheus.scrape component to collect cadvisor metrics.
+prometheus.scrape "scraper" {
+  targets    = prometheus.exporter.cadvisor.sandol_docker_metrics.targets
+  forward_to = [ prometheus.remote_write.prometheus_storage.receiver ]
+
+
+  scrape_interval = "10s"
+}
+
+// Configure a prometheus.remote_write component to send metrics to a Prometheus server.
+prometheus.remote_write "prometheus_storage" {
+  endpoint {
+    // 메인 서버 prometheus remote write 수신 주소(필수). 예: http://<메인IP>:9090/api/v1/write
+    url = sys.env("PROMETHEUS_REMOTE_WRITE_URL")
+  }
+  // 메인 서버 alloy 가 보낸 지표와 구분한다.
+  external_labels = { collector = "sandol-auth" }
+}
+
+// ###############################
+// #### Logging Configuration ####
+// ###############################
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "sandol_auth" {
+  targets = discovery.docker.containers.targets
+
+  // sandol-auth 프로젝트(백업·복원 포함)만 수집한다. 루트(sandol_team) 컨테이너는 메인 서버 alloy가 맡는다.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "sandol-auth|sandol-auth-backup|sandol-auth-restore"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "service_name"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container_name"
+    replacement   = "$1"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+
+  rule {
+    target_label  = "platform"
+    replacement   = "docker"
+  }
+}
+
+loki.source.docker "sandol" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.sandol_auth.output
+  relabel_rules = discovery.relabel.sandol_auth.rules
+
+  forward_to = [loki.process.sandol.receiver]
+}
+
+loki.process "sandol" {
+  // Loki 는 max_chunk_age(1h)/2 = 30m 보다 오래된 항목을 400 으로 거부하고 재시도도 없다.
+  // 보내 봐야 버려지므로 그보다 짧은 20m 로 alloy 에서 먼저 버린다.
+  stage.drop {
+    older_than          = "20m"
+    drop_counter_reason = "too_old"
+  }
+
+  // 성공한 health check 만 버린다. 2xx 로 제한해서 실패한 것은 남긴다.
+  // 앞 대안은 uvicorn 접근 로그, 뒤 대안은 경로가 / 인 NestJS health check 다.
+  // 경로 뒤에 경계를 두지 않으면 GET 요청 로그 전체가 걸린다.
+  stage.drop {
+    expression = "(GET|HEAD) (/[a-z0-9-]+)*/health(/live)? HTTP/1\\.[01]\" 2[0-9][0-9]|GET / 2[0-9][0-9] [0-9]+ - curl/"
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    // 메인 서버 loki push 주소(필수). 예: http://<메인IP>:3100/loki/api/v1/push
+    url = sys.env("LOKI_URL")
+  }
+  external_labels = { collector = "sandol-auth" }
+}
+
+logging {
+  level  = "warn"
+  format = "json"
+}

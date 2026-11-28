@@ -95,7 +95,7 @@ docker compose up -d
 - gateway는 이름으로 keycloak·auth-relay를 찾습니다. 3단계에서 컨테이너가 새로 만들어져도 gateway 재시작 없이 응답했습니다(테스트 서버).
 - 루트 compose에서 볼륨 정의를 지워도 실제 볼륨은 삭제되지 않습니다(테스트 서버에서 전환 후에도 볼륨 유지 확인). sandol-auth에서 `down -v`는 하지 않습니다.
 - 루트 `config/monitoring/targets/keycloak.yml`(file_sd)의 `postgres-exporter-keycloak:9187`은 colocated에서 `sandol_network`로 풀립니다. Keycloak을 다른 서버로 옮기면 이 파일의 target만 바꿉니다(prometheus 재시작 불필요).
-- 로그·컨테이너 지표: colocated에서는 루트 alloy가 docker.sock으로 `sandol-auth` 프로젝트 컨테이너도 수집합니다(`sandol-log-manager` config.alloy의 프로젝트 필터에 포함). 이 레포에는 alloy가 없으므로 별도 서버로 분리하면 그 서버의 로그·cAdvisor 지표는 따로 수집 구성을 해야 합니다(`LOKI_URL`·`PROMETHEUS_REMOTE_WRITE_URL`로 메인 서버에 보내는 alloy).
+- 로그·컨테이너 지표: colocated에서는 루트 alloy가 docker.sock으로 `sandol-auth` 프로젝트 컨테이너도 수집합니다(`sandol-log-manager` config.alloy의 프로젝트 필터에 포함). 별도 서버로 분리하면 이 레포의 alloy(profile `standalone`)를 켜서 그 서버의 sandol-auth 로그·cAdvisor 지표를 `LOKI_URL`·`PROMETHEUS_REMOTE_WRITE_URL`로 메인 서버에 보냅니다(아래 분리 설정 표). colocated에서 켜면 루트 alloy와 같은 로그가 두 번 들어가므로 켜지 않습니다. 확인: 메인 Loki에서 `{project="sandol-auth", collector="sandol-auth"}`.
 - colocated 구성에서는 이 프로젝트 컨테이너가 루트 `sandol_network`에 붙어 있어 루트에서 `docker compose down`을 하면 네트워크 삭제에서 실패합니다. 루트를 내려야 하면 ① 이 레포 `docker compose -f docker-compose.yml -f docker-compose.colocated.yml down`(`-v` 금지) → ② 루트 `down` → ③ 이 레포 `up -d`(healthy 대기) → ④ 루트 `up -d` 순서입니다(meal-service가 기동 시 Keycloak을 확인).
 - 새 서버로 옮길 때: 아래 "새 서버로 이전(덤프 → 복원 → 기동)"과 "별도 서버로 분리할 때 설정"을 따릅니다.
 
@@ -113,6 +113,9 @@ docker compose up -d
 | 메인 | 루트 `.env` | `AUTH_RELAY_UPSTREAM` | `<인증IP>:8000` |
 | 메인 | 루트 `.env` | `KC_INTERNAL_URL` | `http://<인증IP>:8080/auth` (static-info·meal 내부 호출) |
 | 메인 | kakao-bot `.env` | `AUTH_RELAY_URL` | 사설망 직접(`http://<인증IP>:8000/relay`) 또는 공개 HTTPS(`https://<인증 도메인>/relay`, 서명 필수: kakao-bot `RELAY_ISSUE_LINK_SECRET` = relay `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`, relay `ISSUE_LINK_AUTH_MODE=enforce`는 compose에 고정) |
+| 인증 | sandol-auth `.env` | `COMPOSE_PROFILES` | `standalone` (alloy 켜기) |
+| 인증 | sandol-auth `.env` | `LOKI_URL`, `PROMETHEUS_REMOTE_WRITE_URL` | `http://<메인IP>:3100/loki/api/v1/push`, `http://<메인IP>:9090/api/v1/write` |
+| 메인 | 루트 compose | loki 3100·prometheus 9090 | 인증 서버에서 닿게 publish(방화벽은 `<인증IP>`만 허용). 현재 루트 compose는 publish하지 않음 |
 | 메인 | 루트 `config/monitoring/targets/keycloak.yml` | exporter target | `postgres-exporter-keycloak:9187` → `<인증IP>:9187` |
 
 방화벽(인증 서버): 8080·8000·9187은 **메인 서버 IP만 허용**. 9000(관리·health)과 DB 5432는 publish하지 않으며 열지 않는다.
