@@ -102,6 +102,10 @@ services:
     image: sandol-auth-relay:${TAG:-latest}
     env_file:
       - ./sandol-auth-relay/.env
+    environment:
+      # issue_login_link 호출자 HMAC 서명 검증을 강제한다(env_file 값보다 우선). gateway 공개 경로가 열려 있으므로 끄지 않는다.
+      # 비밀은 sandol-auth-relay/.env의 SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET(= kakao-bot RELAY_ISSUE_LINK_SECRET). 비면 서명 요청이 401.
+      ISSUE_LINK_AUTH_MODE: enforce
     # 메인 서버 kakao-bot이 서버 간으로 호출하는 포트(/relay/issue_login_link 포함). 기본 루프백.
     ports:
       - "${AUTH_BIND_ADDR:-127.0.0.1}:8000:8000"
