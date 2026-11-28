@@ -8,12 +8,12 @@ Keycloak 스택을 루트 compose(`tuk_sandol_team`)에서 이 레포의 독립 
 0. **엔진 버전**: 이 레포 compose는 healthcheck `start_interval`을 쓰지 않으므로 엔진 버전 제약이 없습니다.
 1. 루트 레포를 `git fetch`만 해 둡니다. **`pull`·checkout은 하지 않습니다**(Keycloak 서비스가 제거된 compose가 작업 트리에 들어오면 아래 2단계가 컨테이너 이름이 아니라 서비스 이름이라 실패합니다). 전환 4단계에서 받습니다.
 2. 이 레포를 clone하고 서브모듈을 초기화합니다(README 참고).
-3. `.env`를 만듭니다. 루트 `.env`에서 `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `PG_EXPORTER_PASSWORD`, `SANDOL_DATA_DIR`, `BACKUP_KEEP`를 같은 값으로 복사하고 `KC_PUBLIC_URL=https://<SERVICE_DOMAIN>/auth`를 추가합니다. `COMPOSE_PROJECT_NAME`은 복사하지 않습니다.
+3. `.env`를 만듭니다. 루트 `.env`에서 `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `PG_EXPORTER_PASSWORD`, `SANDOL_DATA_DIR`, `BACKUP_KEEP`, `KC_PUBLIC_URL`, `KEYCLOAK_EDGE_SUBNET`을 같은 값으로 복사합니다. 루트에 `KC_PUBLIC_URL`이 없으면 루트 compose 기본값과 같은 `https://<SERVICE_DOMAIN>/auth`를 넣습니다(값이 다르면 issuer가 바뀌어 전원 재로그인). `COMPOSE_PROJECT_NAME`은 복사하지 않습니다.
 4. 이름을 확인해 `.env`에 반영합니다: `docker volume ls | grep keycloak`(`KEYCLOAK_DB_VOLUME`, `KEYCLOAK_DATA_VOLUME`), `docker network ls | grep sandol`(`SANDOL_NETWORK_NAME`).
-5. `sandol-auth-relay/.env`를 루트의 같은 파일에서 복사합니다.
+5. `sandol-auth-relay/.env`를 루트의 같은 파일에서 복사합니다. 이 compose는 auth-relay에 `ISSUE_LINK_AUTH_MODE=enforce`를 고정하므로 `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`이 kakao-bot `RELAY_ISSUE_LINK_SECRET`과 같은 값으로 들어 있어야 합니다(없거나 다르면 로그인 링크 발급이 401).
    `.env`에 `COMPOSE_FILE=docker-compose.yml:docker-compose.colocated.yml`(`.env.example` 기본값)이 있는지 확인합니다. 없으면 평범한 `docker compose up -d`가 오버라이드 없이 떠서 keycloak·auth-relay가 루트 네트워크에서 빠집니다. 새 서버 단독 기동 시에는 이 줄을 제거합니다.
 6. 전환 전 기준값을 기록합니다: realm 목록, 사용자 수(`select count(*) from user_entity`), issuer(`/auth/realms/Sandori/.well-known/openid-configuration`의 `issuer`). 개인정보는 기록하지 않고 개수만 봅니다.
-7. 운영 배포 전 확인: (a) 운영 kakao-bot `.env`의 `AUTH_RELAY_URL`이 내부 주소(`http://auth-relay:8000/relay` 또는 인증 서버 `http://<인증IP>:8000/relay`)이고 공개 도메인이 아닌지, (b) gateway 액세스 로그에 `/relay/issue_login_link` 외부 호출이 있었는지(`docker logs sandol-gateway | grep issue_login_link`). 외부 호출이 있으면 이 경로를 막는 루트 변경(TASK-186)을 배포하기 전에 호출자를 먼저 정리한다.
+7. 운영 배포 전 확인: (a) 운영 kakao-bot `.env`의 `AUTH_RELAY_URL`이 사설망 직접(`http://auth-relay:8000/relay`) 또는 공개 HTTPS(`https://<도메인>/relay`)인지, (b) kakao-bot `RELAY_ISSUE_LINK_SECRET`과 relay `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`이 같은지(값은 출력하지 말고 `sha256sum`으로 비교), (c) 현재 relay 로그에 `issue_login_link auth ok`가 있고 `auth rejected`·`auth failed`가 없는지(`docker logs auth-relay 2>&1 | grep -c 'issue_login_link auth'`).
 8. 점검 창 동안 메인 서버 kakao-bot `.env`에 `KC_TOKEN_PURGE_ENABLED=false`를 넣고 kakao-bot을 재시작합니다. issuer 불일치 등으로 `invalid_grant`가 나도 저장된 토큰이 지워지지 않아, 설정만 고치면 복구됩니다. 모든 확인을 마친 뒤 `true`로 되돌리고 다시 재시작합니다(전환·분리 각각, 마지막 단계에 포함).
 9. 전환 전 refresh_token을 받아 둡니다(아래 "refresh_token 갱신 확인"의 1단계). 이 파일은 확인이 끝나면 삭제합니다.
 
@@ -64,6 +64,8 @@ docker compose -f docker-compose.yml -f docker-compose.colocated.yml config -q  
    - issuer가 기준값과 같음(공개 경로 `/auth/realms/Sandori/.well-known/openid-configuration`).
    - 내부 경로: static-info·meal-service 컨테이너에서 `http://keycloak:8080/auth/realms/Sandori/protocol/openid-connect/certs` 요청 성공.
    - gateway `/relay/health` 200, kakao-bot 컨테이너에서 `http://auth-relay:8000/relay/health` 200.
+   - auth-relay 컨테이너 `ISSUE_LINK_AUTH_MODE`가 `enforce`(`docker exec auth-relay printenv ISSUE_LINK_AUTH_MODE`), 공개 `/relay/issue_login_link` 미서명 POST가 401.
+   - 테마: `sandol_user_service` 포인터가 루트와 다르면 `docker exec keycloak sh -c 'rm -rf /opt/keycloak/data/tmp/kc-gzip-cache/*'` 후 keycloak 재시작(gzip 캐시는 `keycloak_data` 볼륨에 남아 옛 CSS가 나감).
    - 백업: `$SANDOL_DATA_DIR/backups-auth/<타임스탬프>/keycloak.dump` 생성, `sandol-auth-db-backup` 컨테이너 `Exited (0)`.
    - Prometheus에서 `up{db="keycloak"}` = 1.
    - 전환 전에 받아 둔 테스트 계정 refresh_token(offline·online 각각)으로 갱신 → 둘 다 HTTP 200, 새 access_token의 `iss`가 공개 issuer와 같음("refresh_token 갱신 확인" 2단계). 실패하면 kakao-bot `KC_TOKEN_PURGE_ENABLED=false` 상태에서 원인을 고친다.
@@ -82,7 +84,7 @@ git submodule update --init
 docker compose up -d
 ```
 
-**롤백 대상 커밋 주의(TASK-195)**: 이관 이전 compose의 amqp healthcheck(`rabbitmq-diagnostics` 3회 호출, interval 10s·timeout 5s·start_period 없음)는 호출마다 Erlang VM을 띄워 유휴에도 약 2초, 서버 부하가 높으면(keycloak·DB 기동 중 load 8 이상) 5초를 넘겨 timeout이 된다. 5회 연속이면 amqp가 unhealthy가 되고 `docker compose up -d`가 `dependency failed to start: container amqp is unhealthy`로 중단돼 gateway·auth-relay가 만들어지지 않는다(테스트 서버에서 부하를 주어 재현). 수정은 amqp healthcheck를 TCP 점검(5672·15692)으로 바꾼 별도 PR(`teamSANDOL/tuk_sandol_team`, 브랜치 `fix/compose-startup-healthcheck-main(TASK-195)`)이며, 이 PR이 Keycloak 분리 PR보다 먼저 main에 병합된다. 따라서 **롤백 대상은 그 amqp PR의 병합 커밋(= 분리 PR 병합 직전의 main)**이다. 찾는 방법: 루트에서 `git fetch origin && git log --oneline --first-parent -5 origin/main`으로 분리 PR 병합 커밋을 찾고, 그 부모(`git rev-parse <분리 PR 병합 커밋>^1`)가 대상이다. 분리 PR이 아직 병합 전이면 `origin/main` 자체가 대상이다. `git merge-base --is-ancestor <대상> origin/main`과 대상 커밋의 `docker-compose.yml`에 amqp TCP 점검이 있는지(`git show <대상>:docker-compose.yml | grep -A8 'amqp:'`) 확인한다. 그렇지 않은 커밋으로 롤백해 중단되면 `--no-deps` 없이 amqp가 healthy가 된 뒤 `docker compose up -d`를 한 번 더 실행하면 된다(멱등).
+**롤백 대상 커밋**: 루트 main에서 이 분리 PR(TASK-185) 병합 직전 커밋입니다. 루트에서 `git fetch origin && git log --oneline --first-parent -5 origin/main`으로 분리 PR 병합 커밋을 찾고 그 부모(`git rev-parse <분리 PR 병합 커밋>^1`)를 씁니다. 분리 PR이 아직 병합 전이면 `origin/main` 자체가 대상입니다. 이 커밋에는 amqp healthcheck TCP 점검(TASK-195, 루트 #90)이 이미 들어 있어 부하 중에도 `up -d`가 amqp unhealthy로 중단되지 않습니다. 대상 커밋의 `docker-compose.yml`에 `keycloak:` 서비스가 있는지(`git show <대상>:docker-compose.yml | grep -c '^  keycloak:'`가 1) 확인합니다.
 
 이후 위 5단계 확인 항목을 같은 방식으로 확인합니다. DB가 손상된 경우에만 `$SANDOL_DATA_DIR/backups-auth/pre-split/keycloak.dump`로 복원합니다(`pg_restore --clean --if-exists`).
 
@@ -92,7 +94,8 @@ docker compose up -d
 - `docker compose up`은 `db-backup`을 매번 다시 실행해 덤프를 한 벌 더 만듭니다(보관 개수 초과분은 삭제).
 - gateway는 이름으로 keycloak·auth-relay를 찾습니다. 3단계에서 컨테이너가 새로 만들어져도 gateway 재시작 없이 응답했습니다(테스트 서버).
 - 루트 compose에서 볼륨 정의를 지워도 실제 볼륨은 삭제되지 않습니다(테스트 서버에서 전환 후에도 볼륨 유지 확인). sandol-auth에서 `down -v`는 하지 않습니다.
-- `prometheus.yaml`의 `postgres-exporter-keycloak:9187`은 colocated에서 `sandol_network`로 풀립니다. Keycloak을 다른 서버로 옮기면 target을 바꿉니다.
+- 루트 `config/monitoring/targets/keycloak.yml`(file_sd)의 `postgres-exporter-keycloak:9187`은 colocated에서 `sandol_network`로 풀립니다. Keycloak을 다른 서버로 옮기면 이 파일의 target만 바꿉니다(prometheus 재시작 불필요).
+- 로그·컨테이너 지표: colocated에서는 루트 alloy가 docker.sock으로 `sandol-auth` 프로젝트 컨테이너도 수집합니다(`sandol-log-manager` config.alloy의 프로젝트 필터에 포함). 이 레포에는 alloy가 없으므로 별도 서버로 분리하면 그 서버의 로그·cAdvisor 지표는 따로 수집 구성을 해야 합니다(`LOKI_URL`·`PROMETHEUS_REMOTE_WRITE_URL`로 메인 서버에 보내는 alloy).
 - colocated 구성에서는 이 프로젝트 컨테이너가 루트 `sandol_network`에 붙어 있어 루트에서 `docker compose down`을 하면 네트워크 삭제에서 실패합니다. 루트를 내려야 하면 ① 이 레포 `docker compose -f docker-compose.yml -f docker-compose.colocated.yml down`(`-v` 금지) → ② 루트 `down` → ③ 이 레포 `up -d`(healthy 대기) → ④ 루트 `up -d` 순서입니다(meal-service가 기동 시 Keycloak을 확인).
 - 새 서버로 옮길 때: 아래 "새 서버로 이전(덤프 → 복원 → 기동)"과 "별도 서버로 분리할 때 설정"을 따릅니다.
 
@@ -109,8 +112,8 @@ docker compose up -d
 | 메인 | 루트 `.env` | `KEYCLOAK_UPSTREAM` | `<인증IP>:8080` |
 | 메인 | 루트 `.env` | `AUTH_RELAY_UPSTREAM` | `<인증IP>:8000` |
 | 메인 | 루트 `.env` | `KC_INTERNAL_URL` | `http://<인증IP>:8080/auth` (static-info·meal 내부 호출) |
-| 메인 | kakao-bot `.env` | `AUTH_RELAY_URL` | 사설망 직접(`http://<인증IP>:8000/relay`) 또는 공개 HTTPS(`https://<인증 도메인>/relay`, 서명 필수: kakao-bot `RELAY_ISSUE_LINK_SECRET` = relay `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`, relay `ISSUE_LINK_AUTH_MODE=enforce`, gateway의 `/relay/issue_login_link` 차단 해제 후) |
-| 메인 | prometheus 설정 | exporter target | `postgres-exporter-keycloak:9187` → `<인증IP>:9187` |
+| 메인 | kakao-bot `.env` | `AUTH_RELAY_URL` | 사설망 직접(`http://<인증IP>:8000/relay`) 또는 공개 HTTPS(`https://<인증 도메인>/relay`, 서명 필수: kakao-bot `RELAY_ISSUE_LINK_SECRET` = relay `SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET`, relay `ISSUE_LINK_AUTH_MODE=enforce`는 compose에 고정) |
+| 메인 | 루트 `config/monitoring/targets/keycloak.yml` | exporter target | `postgres-exporter-keycloak:9187` → `<인증IP>:9187` |
 
 방화벽(인증 서버): 8080·8000·9187은 **메인 서버 IP만 허용**. 9000(관리·health)과 DB 5432는 publish하지 않으며 열지 않는다.
 Proxmox CT라면 CT net0에 `firewall=1`을 켜고 `/etc/pve/firewall/<VMID>.fw`에 `policy_in: DROP`, `IN ACCEPT -source <메인IP> -p tcp -dport 8080,8000,9187`, 관리 접속용 `IN ACCEPT ... -dport 22`(SSH 중계 주소), `IN ACCEPT -p icmp`를 둔다. 22를 빼면 접속이 끊기므로 먼저 허용 주소를 확인한다. 다른 LAN 주소에서 8080이 막히는지도 확인한다(테스트에서 메인 서버만 통과, Proxmox 호스트 등 다른 주소는 차단 확인).
@@ -124,7 +127,7 @@ docker compose logs --since 2m keycloak | grep -i -E 'forwarded|proxy' | head   
 여기서 보인 주소(NAT 뒤라면 NAT 장비 주소)를 `/32`로 쓴다. 첫 기동 때는 기본값(신뢰 안 됨)이므로, 값을 `.env`에 넣은 뒤 `docker compose up -d`로 keycloak을 다시 만든다. 틀리면 Keycloak이 X-Forwarded-*를 무시한다. 다만 `KC_HOSTNAME`이 전체 URL이라 **issuer는 신뢰 여부와 무관하게 바뀌지 않아** `.well-known`의 `issuer`로는 구분되지 않는다(테스트 서버에서 확인). 구분은 Keycloak에 직접 `X-Forwarded-Proto: https` 헤더를 붙여 `/auth/realms/Sandori/protocol/openid-connect/auth?client_id=<client>&response_type=code&scope=openid&code_challenge=<S256 값>&code_challenge_method=S256&redirect_uri=<등록된 URI>`를 호출하고 응답 `Set-Cookie`에 `Secure;SameSite=None`이 붙는지로 한다(신뢰되지 않으면 `Secure`가 없다). Keycloak 로그에 `forwarded|proxy|trusted` 경고가 없어야 한다.
 
 기동 후 확인(인증 서버, 변수 없이): `docker compose exec auth-relay curl -fsS http://localhost:8000/relay/health`, `ss -ltn | grep -E ':(8080|8000|9187)\b'`로 바인딩 주소가 `<인증IP>`(또는 기본 `127.0.0.1`)인지 본다.
-메인 서버 확인: `curl -fsS http://<인증IP>:8000/relay/health`, 공개 `/auth/realms/Sandori/.well-known/openid-configuration`·`/relay/health` 200, 공개 `/relay/issue_login_link`는 차단 중이면 404·차단 해제 후면 미서명 요청 401, kakao-bot 컨테이너에서 `AUTH_RELAY_URL`의 `/issue_login_link`가 405/422로 도달.
+메인 서버 확인: `curl -fsS http://<인증IP>:8000/relay/health`, 공개 `/auth/realms/Sandori/.well-known/openid-configuration`·`/relay/health` 200, 공개 `/relay/issue_login_link` 미서명 요청 401, kakao-bot 컨테이너에서 `AUTH_RELAY_URL`의 `/issue_login_link`가 405/422로 도달.
 
 ## refresh_token 갱신 확인 (전환·분리 공통)
 
@@ -195,6 +198,6 @@ docker compose up -d
 - 사용자 세션(online)·offline 세션도 DB에 있어 그대로 이어졌습니다.
 - **exporter는 복원 후 `pg_up 0`**입니다. `sandol_exporter` 롤은 클러스터 단위라 DB 덤프에 없으므로 새 DB에서 `scripts/create-pg-exporter-role.sh`를 실행해야 합니다. 같은 이유로 `PG_EXPORTER_PASSWORD`를 새 `.env`에 넣습니다.
 - 확장(extension)은 사용하지 않아 복원 문제가 없었습니다.
-- 별도 CT(2코어·4GB) 리허설(TASK-196): 복원 후 keycloak은 약 30초에 healthy, 공개 issuer 불변, static-info·meal의 JWKS·토큰 검증, gateway `/relay/health`, 공개 `/relay/issue_login_link` 404, kakao-bot→relay 422, 전환 전 offline·online refresh_token 갱신 200, `up{db="keycloak"}`=1을 확인했고 롤백 후 사용자 수가 같았다.
+- 별도 CT(2코어·4GB) 리허설(TASK-196): 복원 후 keycloak은 약 30초에 healthy, 공개 issuer 불변, static-info·meal의 JWKS·토큰 검증, gateway `/relay/health`, 공개 `/relay/issue_login_link` 404(당시 gateway 차단 구성, 현재는 HMAC enforce로 미서명 401), kakao-bot→relay 422, 전환 전 offline·online refresh_token 갱신 200, `up{db="keycloak"}`=1을 확인했고 롤백 후 사용자 수가 같았다.
 
-**롤백(이전 실패 시)**: 실행 순서는 **② → ① → ③**입니다. 기존 서버 Keycloak이 먼저 healthy여야 ①에서 재생성되는 meal-service(기동 시 Keycloak 확인 후 실패하면 종료)·gateway가 올라옵니다(테스트 서버에서 이 순서로 확인). ① 메인 서버 변수를 원복합니다(`KEYCLOAK_UPSTREAM`·`AUTH_RELAY_UPSTREAM`·`KC_INTERNAL_URL`·kakao-bot `AUTH_RELAY_URL`·prometheus target을 기본값으로, gateway·static-info·meal·kakao-bot·prometheus 재시작). `prometheus.yaml`은 추적 파일이므로 `git checkout -- <파일>`로 되돌리고, 백업을 `cp`로 되돌릴 때 파일 권한(644)이 바뀌면 prometheus가 `permission denied`로 재시작을 반복하니 확인한다. kakao-bot의 `KC_TOKEN_PURGE_ENABLED=false`도 확인 후 되돌린다. ② 기존 서버에서 `docker compose up -d`로 sandol-auth를 다시 기동합니다(원래 볼륨을 쓰므로 기존 토큰 그대로 유효, 이전 도중 기존 서버가 쓰기를 받았다면 그 이후 변경은 새 서버에 없음). ③ 새 서버의 sandol-auth는 `docker compose down`(`-v` 금지). 새 서버가 이미 쓰기를 받았다면(로그인 등) 롤백 시 그만큼 기존 서버 DB와 어긋나므로, 이전은 기존 서버 정지 후 바로 전환하고 문제 시 즉시 롤백합니다.
+**롤백(이전 실패 시)**: 실행 순서는 **② → ① → ③**입니다. 기존 서버 Keycloak이 먼저 healthy여야 ①에서 재생성되는 meal-service(기동 시 Keycloak 확인 후 실패하면 종료)·gateway가 올라옵니다(테스트 서버에서 이 순서로 확인). ① 메인 서버 변수를 원복합니다(`KEYCLOAK_UPSTREAM`·`AUTH_RELAY_UPSTREAM`·`KC_INTERNAL_URL`·kakao-bot `AUTH_RELAY_URL`·prometheus target을 기본값으로, gateway·static-info·meal·kakao-bot·prometheus 재시작). `config/monitoring/targets/keycloak.yml`은 추적 파일이므로 `git checkout -- <파일>`로 되돌리고, 백업을 `cp`로 되돌릴 때 파일 권한(644)이 바뀌면 prometheus가 `permission denied`로 재시작을 반복하니 확인한다. kakao-bot의 `KC_TOKEN_PURGE_ENABLED=false`도 확인 후 되돌린다. ② 기존 서버에서 `docker compose up -d`로 sandol-auth를 다시 기동합니다(원래 볼륨을 쓰므로 기존 토큰 그대로 유효, 이전 도중 기존 서버가 쓰기를 받았다면 그 이후 변경은 새 서버에 없음). ③ 새 서버의 sandol-auth는 `docker compose down`(`-v` 금지). 새 서버가 이미 쓰기를 받았다면(로그인 등) 롤백 시 그만큼 기존 서버 DB와 어긋나므로, 이전은 기존 서버 정지 후 바로 전환하고 문제 시 즉시 롤백합니다.
