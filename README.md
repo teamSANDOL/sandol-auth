@@ -58,7 +58,7 @@ docker compose up -d
 - `KC_PROXY_TRUSTED_ADDRESSES`(`KEYCLOAK_EDGE_SUBNET` 값)는 Keycloak에 접속하는 메인 서버 gateway의 출발지 주소여야 합니다. 분리 시 `<메인 서버 사설IP>/32`로 설정합니다. 틀리면 X-Forwarded-* 헤더를 신뢰하지 않아 issuer·리다이렉트가 어긋납니다.
 - 메인 서버 쪽 설정: gateway `KEYCLOAK_UPSTREAM=<인증 서버 사설IP>:8080`, `AUTH_RELAY_UPSTREAM=<인증 서버 사설IP>:8000`, kakao-bot `AUTH_RELAY_URL=http://<인증 서버 사설IP>:8000/relay` 또는 공개 HTTPS `https://<인증 도메인>/relay`(issue_login_link는 HMAC 요청 서명 필수, compose가 relay에 `ISSUE_LINK_AUTH_MODE=enforce`를 고정; [docs/migration.md](docs/migration.md)).
 - 로그·지표 전송: `.env`에 `COMPOSE_PROFILES=standalone`, `LOKI_URL=http://<메인IP>:3100/loki/api/v1/push`, `PROMETHEUS_REMOTE_WRITE_URL=http://<메인IP>:9090/api/v1/write`를 넣고 `docker compose up -d`하면 alloy가 함께 뜹니다(둘 중 하나라도 비면 alloy 기동 실패). 메인 서버에서 Loki 3100·Prometheus 9090을 인증 서버 IP에만 열어야 합니다(루트 compose는 현재 두 포트를 publish하지 않음). 라벨 `collector="sandol-auth"`로 구분됩니다. 같은 서버(colocated)에서는 켜지 않습니다(루트 alloy가 이미 수집해 중복).
-- `KC_PUBLIC_URL`(예: `https://sandori.kr/auth`)이 issuer를 정합니다. 바꾸면 기존 토큰의 issuer가 달라집니다.
+- `KC_PUBLIC_URL`(예: `https://sandori.kr/auth`)과 `KC_REALM`(기본 `Sandori`)이 issuer(`<KC_PUBLIC_URL>/realms/<KC_REALM>`)를 정합니다. 바꾸면 기존 토큰의 issuer가 달라집니다. `KC_REALM`은 탈퇴 확장의 `SANDOL_DELETION_REALMS`, relay의 `KC_ADMIN_REALM`, realm 백업에도 쓰입니다.
 
 ## 같은 서버에서 루트와 함께 기동(colocated)
 
