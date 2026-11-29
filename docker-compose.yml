@@ -55,6 +55,10 @@ services:
       # 앱의 Apple identity token → Keycloak 토큰 교환(external → internal)은 legacy token exchange(v1)만 지원
       KC_FEATURES: token-exchange,admin-fine-grained-authz:v1
       KC_LOG_CATEGORY__ORG_FREEMARKER__LEVEL: DEBUG
+      # 회원 탈퇴 확장 → auth-relay 전달. SANDOL_DELETION_KEY는 auth-relay(sandol-auth-relay/.env)와 같은 키를 쓴다
+      SANDOL_DELETION_RELAY_URL: http://auth-relay:8000/relay/internal/account-deletions
+      SANDOL_DELETION_KEY: ${SANDOL_DELETION_KEY}
+      SANDOL_DELETION_KEY_ID: ${SANDOL_DELETION_KEY_ID:-v1}
     healthcheck:
       test:
         [
@@ -73,6 +77,13 @@ services:
       - type: bind
         source: ./sandol_user_service/keycloak/providers/apple-identity-provider-1.17.0-sandol.1.jar
         target: /opt/keycloak/providers/apple-identity-provider-1.17.0-sandol.1.jar
+        read_only: true
+        bind:
+          create_host_path: false
+      # 회원 탈퇴 확장 jar (sandol_user_service). jar 파일명이 바뀌면 source·target을 함께 수정
+      - type: bind
+        source: ./sandol_user_service/keycloak/providers/sandol-user-deletion-0.1.0.jar
+        target: /opt/keycloak/providers/sandol-user-deletion-0.1.0.jar
         read_only: true
         bind:
           create_host_path: false
@@ -106,11 +117,20 @@ services:
       # issue_login_link 호출자 HMAC 서명 검증을 강제한다(env_file 값보다 우선). gateway 공개 경로가 열려 있으므로 끄지 않는다.
       # 비밀은 sandol-auth-relay/.env의 SANDOL_KAKAO_BOT__ISSUE_LINK_SECRET(= kakao-bot RELAY_ISSUE_LINK_SECRET). 비면 서명 요청이 401.
       ISSUE_LINK_AUTH_MODE: enforce
+      DELETION_STORE_DIR: /app/data/deletions
+      # 아래 apple 마운트와 짝. environment가 env_file의 같은 키보다 우선하므로 relay .env에는 적지 않는다
+      APPLE_PRIVATE_KEY_PATH: /app/secrets/apple/AuthKey.p8
+      # 앱 밖 연동 해제 처리용 Keycloak Admin API 주소(/auth 포함). 같은 compose 프로젝트의 keycloak 서비스
+      KC_ADMIN_URL: http://keycloak:8080/auth
     # 메인 서버 kakao-bot이 서버 간으로 호출하는 포트(/relay/issue_login_link 포함). 기본 루프백.
     ports:
       - "${AUTH_BIND_ADDR:-127.0.0.1}:8000:8000"
     volumes:
       - ${SANDOL_DATA_DIR:-/home/ubuntu/data/sandol}/auth-relay/clients.json:/app/app/config/clients.json:ro
+      # 회원 탈퇴 정보 저장소(diskcache, 만료 없음). 이전 시 복사하지 않으면 미완료 탈퇴 기록이 유실된다
+      - ${SANDOL_DATA_DIR:-/home/ubuntu/data/sandol}/auth-relay/deletions:/app/data/deletions
+      # 호스트에 AuthKey.p8(root 600)을 두면 됨, 없으면 Apple 토큰 폐기가 재시도 후 실패(기동은 됨)
+      - ${SANDOL_DATA_DIR:-/home/ubuntu/data/sandol}/auth-relay/apple:/app/secrets/apple:ro
     restart: on-failure
     logging: *logging
     depends_on:
