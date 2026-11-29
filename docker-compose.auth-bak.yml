@@ -31,7 +31,7 @@ services:
         "--dir",
         "/export",
         "--realm",
-        "Sandori",
+        "${KC_REALM:-Sandori}",
         "--users",
         "different_files",
         "--users-per-file",
