@@ -42,7 +42,7 @@ cp <기존>/sandol-auth-relay/.env sandol-auth-relay/.env   # auth-relay 설정
 - `${SANDOL_DATA_DIR}/auth-relay/clients.json`: auth-relay 클라이언트 목록(읽기 전용 마운트).
 - `${SANDOL_DATA_DIR}/auth-relay/deletions`: 회원 탈퇴 기록 저장소(auth-relay 쓰기 마운트, 없으면 생성됨). 이전 시 함께 복사한다.
 - `${SANDOL_DATA_DIR}/auth-relay/apple/AuthKey.p8`: Apple 토큰 폐기용 Sign in with Apple 키(root 600). 없어도 기동은 되지만 Apple 토큰 폐기가 재시도 후 실패한다. compose가 `APPLE_PRIVATE_KEY_PATH=/app/secrets/apple/AuthKey.p8`로 고정하므로 relay `.env`에는 적지 않는다.
-- 탈퇴 키: `.env`와 `sandol-auth-relay/.env`의 `SANDOL_DELETION_KEY`(같은 값)·`SANDOL_DELETION_KEY_ID=v1`. 이 레포에는 비밀값 생성 스크립트가 없으므로 `openssl rand -base64 32`로 만들거나, 루트 `scripts/generate_secrets.py` 출력 중 `루트 .env`·`sandol-auth-relay/.env` 묶음의 `SANDOL_DELETION_KEY`·`SANDOL_DELETION_KEY_ID`만 쓴다(나머지 키는 기존 운영 값을 덮어쓰지 않는다).
+- 탈퇴 키: `.env`와 `sandol-auth-relay/.env`의 `SANDOL_DELETION_KEY`(같은 값)·`SANDOL_DELETION_KEY_ID=v1`. 이 레포에는 비밀값 생성 스크립트가 없으므로 `openssl rand -base64 32`로 만들거나, 루트 `scripts/generate_secrets.py` 출력에서 `SANDOL_DELETION_KEY`·`SANDOL_DELETION_KEY_ID`를 `sandol-auth` `.env`와 `sandol-auth-relay/.env`에 같은 값으로 넣는다(다른 키는 기존 운영 값을 덮어쓰지 않는다).
 
 ## 단독 기동(새 서버)
 
