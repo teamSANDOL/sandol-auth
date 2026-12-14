@@ -1,7 +1,7 @@
 # sandol-auth
 
 산돌이 인증 스택(Keycloak, Keycloak DB, auth-relay)을 독립 compose 프로젝트(`name: sandol-auth`)로 운영하는 레포입니다.
-루트 레포 [tuk_sandol_team](https://github.com/teamSANDOL/tuk_sandol_team)에서 분리했으며(TASK-185), Keycloak을 별도 서버로 옮길 때 새 서버에서 이 레포만 clone해 띄우는 것이 목적입니다.
+루트 레포 [tuk_sandol_team](https://github.com/teamSANDOL/tuk_sandol_team)에서 분리했으며, Keycloak을 별도 서버로 옮길 때 새 서버에서 이 레포만 clone해 띄우는 것이 목적입니다.
 
 ## 구성
 
@@ -21,7 +21,7 @@
 | `docker-compose.auth-bak.yml` / `docker-compose.auth-restore.yml` | realm export / import 일회성 작업 |
 | `scripts/db-backup.sh` | 백업 스크립트 |
 | `scripts/create-pg-exporter-role.sh` | exporter 계정 생성 |
-| `docs/migration.md` | 루트에서 이관하는 절차와 롤백 |
+| `docs/migration.md` | 루트에서 이관하는 절차, 서버 이전(덤프·복원)과 이전 실패 시 복귀 |
 
 ## 서브모듈 초기화
 
@@ -80,7 +80,7 @@ docker compose -f docker-compose.yml -f docker-compose.colocated.yml up -d   # C
 ## 볼륨 이름 고정 방식
 
 `keycloak_db_data`, `keycloak_data`는 `name: ${KEYCLOAK_DB_VOLUME:-...}`로 이름을 고정해 기존 루트 프로젝트 볼륨(`<루트 프로젝트명>_keycloak_*`)에 그대로 붙습니다.
-기본 compose는 non-external이라 빈 서버에서 자동 생성되고, colocated 오버라이드는 external이라 기존 볼륨이 없으면 에러로 멈춥니다(테스트 서버에서 두 동작 모두 확인).
+기본 compose는 non-external이라 빈 서버에서 자동 생성되고, colocated 오버라이드는 external이라 기존 볼륨이 없으면 에러로 멈춥니다.
 
 ## 백업
 
@@ -105,6 +105,5 @@ docker compose -f docker-compose.auth-restore.yml down
 ## 주의
 
 - `docker compose down -v`는 Keycloak 데이터를 지울 수 있으므로 쓰지 않습니다.
-- healthcheck `start_interval`은 쓰지 않아 Docker 엔진 버전 제약이 없습니다.
 - colocated 구성에서는 이 프로젝트의 컨테이너가 루트 `sandol_network`에 붙어 있어, 루트에서 `docker compose down`을 하면 네트워크 삭제(`network sandol_network ... has active endpoints`)에서 실패합니다. 루트를 내려야 하면 순서는 ① 이 레포에서 `docker compose -f docker-compose.yml -f docker-compose.colocated.yml down`(`-v` 금지) → ② 루트 `down` → ③ 이 레포 `up -d`(healthy 대기) → ④ 루트 `up -d`입니다(meal 등은 기동 시 Keycloak을 확인).
 - 테스트 도메인, 서버 IP, 비밀값은 커밋하지 않습니다.
