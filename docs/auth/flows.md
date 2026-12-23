@@ -75,7 +75,7 @@ sequenceDiagram
 
 | 부르는 쪽 | 경로 | 사용자를 알리는 헤더 |
 | --- | --- | --- |
-| 앱 | 게이트웨이를 거쳐 handol-bff(앱 전용 서버)로 | `Authorization: Bearer <access token>` |
+| 앱 | 게이트웨이를 거쳐 공지·학식·static-info(정적 정보)와 handol-bff(앱 전용 서버)로 | 로그인했으면 `Authorization: Bearer <access token>`. 일부 공개 조회에는 붙이지 않음 |
 | 챗봇 서버 | 게이트웨이를 거치지 않고 Docker 네트워크에서 서비스로 바로 | `Authorization: Bearer <access token>`과 `X-User-ID: <Keycloak 사용자 ID>` |
 
 - 게이트웨이는 요청을 전달할 뿐 토큰을 검증하지 않습니다.

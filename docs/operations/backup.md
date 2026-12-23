@@ -16,7 +16,9 @@ docker compose run --rm db-backup
 
 ## 덤프로 되돌리기
 
-> **경고.** 지금 데이터를 지우고 덤프의 내용으로 바꿉니다. 덤프 뒤의 변경은 사라집니다.
+> **경고.** 지금 데이터를 지우고 덤프의 내용으로 바꿉니다. 덤프 뒤의 변경은 사라집니다. 덤프 뒤에 탈퇴한 사용자는 다시 생깁니다.
+
+먼저 챗봇 서버 `.env`에 `KC_TOKEN_PURGE_ENABLED=false`를 넣고 `docker compose up -d <서비스>`로 반영합니다. 켜져 있으면 토큰 갱신이 거절되거나 계정이 없을 때 챗봇 서버가 저장된 토큰이나 계정 연결을 지웁니다.
 
 ```bash
 # 1. 되돌릴 덤프를 백업 폴더 밖에 복사합니다. 새로 백업하면 오래된 폴더가 지워질 수 있습니다
@@ -27,8 +29,8 @@ docker compose stop keycloak auth-relay postgres-exporter-keycloak
 docker compose run --rm db-backup
 ```
 
-3. [복원 명령](#복원-명령)을 실행합니다. `exit=0`이 아니면 다시 올리지 말고, 2번에서 만든 백업으로 같은 명령을 실행해 되돌립니다.
-4. `docker compose up -d`로 다시 올리고 로그인을 확인합니다. 끝나면 `~/restore.dump`를 지웁니다.
+3. [복원 명령](#복원-명령)을 실행합니다. `exit=0`이 아니면 다시 올리지 말고, 2번에서 만든 백업을 1번 명령으로 `~/restore.dump`에 덮어쓴 뒤 복원 명령을 다시 실행합니다.
+4. `docker compose up -d`로 다시 올리고 로그인을 확인합니다. 끝나면 `KC_TOKEN_PURGE_ENABLED`를 `true`로 되돌려 반영하고 `~/restore.dump`를 지웁니다.
 
 ### 복원 명령
 

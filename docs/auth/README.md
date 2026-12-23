@@ -13,7 +13,7 @@
 | 게이트웨이 | 공개 경로를 Keycloak과 auth-relay로 전달 | 토큰 검증 | 미정 |
 | 각 서비스 | 자기 API의 사용자 확인과 권한 판단 | 계정과 비밀번호 관리 | 미정 |
 
-realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등록한 앱), 외부 계정 제공자 설정의 실제 적용값은 Keycloak DB에 있습니다. 레포의 realm 파일은 [새 Keycloak을 준비](../operations/deploy.md#새-keycloak-준비)할 때만 쓰며 운영 설정과 다를 수 있습니다.
+realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등록한 앱), 외부 계정 제공자 설정의 실제 적용값은 Keycloak DB에 있습니다.
 
 ## 접속 경로
 

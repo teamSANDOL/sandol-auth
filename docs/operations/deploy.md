@@ -95,9 +95,10 @@ bash scripts/create-pg-exporter-role.sh   # 새 DB라면 한 번. DB 지표용 �
 
 ## 새 Keycloak 준비
 
-빈 Keycloak에는 `Sandori` realm이 없습니다. 서브모듈의 `sandol_user_service/base_data/Sandori-realm.json`을 시작점으로 [import](backup.md#realm-export--import)합니다.
+빈 Keycloak에는 이 서비스의 realm과 client, 카카오·Apple 로그인 설정이 없습니다.
 
-이 파일에는 카카오·Apple 로그인 설정과 앱의 client(`handol-app`)가 없습니다. 관리 콘솔에서 추가하고, client secret은 새로 발급해 쓰는 서비스에 넣습니다. auth-relay에 필요한 설정은 [운영 확인 목록](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/operations.md#운영-확인-목록)에 있습니다.
+- 기존 데이터가 있으면 [덤프로 복원](backup.md#덤프로-되돌리기)합니다. 설정도 함께 돌아옵니다.
+- 처음부터 설정하는 절차는 정해지지 않았습니다. auth-relay에 필요한 설정은 [운영 확인 목록](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/operations.md#운영-확인-목록)에 있습니다.
 
 ## 같은 서버에서 기동
 
@@ -105,8 +106,9 @@ bash scripts/create-pg-exporter-role.sh   # 새 DB라면 한 번. DB 지표용 �
 
 이 폴더의 `docker compose` 명령은 `.env`에 `COMPOSE_FILE` 줄이 있다고 봅니다(`.env.example`의 기본값). 없으면 명령마다 `docker compose -f docker-compose.yml -f docker-compose.colocated.yml`로 시작합니다.
 
-1. 이 레포를 먼저 올립니다: `docker compose up -d`
-2. Keycloak이 healthy가 된 뒤 루트 프로젝트를 올립니다.
+1. 루트 네트워크가 없으면 루트에서 `docker compose up --no-start`를 먼저 실행합니다. 네트워크와 컨테이너를 만들기만 합니다.
+2. 이 레포를 올립니다: `docker compose up -d`
+3. Keycloak이 healthy가 된 뒤 루트를 올립니다: `docker compose up -d`
 
 ## 루트를 내려야 할 때
 
@@ -124,10 +126,12 @@ bash scripts/create-pg-exporter-role.sh   # 새 DB라면 한 번. DB 지표용 �
 
 ```bash
 git pull
-git submodule update --init sandol-auth-relay
+git submodule update --init
 docker compose build auth-relay
 docker compose up -d auth-relay
 ```
+
+`sandol_user_service`도 바뀌었으면 `docker compose up -d --force-recreate keycloak`으로 Keycloak도 다시 만듭니다. 그동안 로그인할 수 없습니다.
 
 ## 주의
 
