@@ -1,6 +1,6 @@
 # 산돌이 인증 스택(Keycloak + auth-relay). 단독으로 기동하는 기본 구성.
 # 같은 서버에서 루트(tuk_sandol_team) 프로젝트와 함께 띄울 때만
-# docker-compose.colocated.yml을 겹쳐 쓴다. 자세한 내용은 README.md와 docs/migration.md 참고.
+# docker-compose.colocated.yml을 겹쳐 쓴다. 자세한 내용은 docs/operations/ 참고.
 name: sandol-auth
 
 x-logging: &logging
