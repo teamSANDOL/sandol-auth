@@ -44,7 +44,7 @@ sequenceDiagram
 
 서명은 보낸 쪽이 약속된 서버인지 확인하는 값입니다.
 
-**결과.** 챗봇 서버가 챗봇 사용자와 Keycloak 계정을 연결하고 토큰을 저장합니다. 사용자는 로그인 완료 화면으로 이동합니다. 링크를 만들 때 허용된 경로를 지정하면 그 경로로 이동합니다.
+**결과.** 챗봇 서버가 챗봇 사용자와 Keycloak 계정을 연결하고 토큰을 저장합니다. auth-relay는 토큰을 저장하지 않습니다. 사용자는 로그인 완료 화면으로 이동합니다. 링크를 만들 때 허용된 경로를 지정하면 그 경로로 이동합니다.
 
 **중요한 예외.**
 
@@ -59,19 +59,37 @@ sequenceDiagram
 
 **시작 조건.** 사용자가 앱에서 로그인을 시작합니다. 앱의 client는 `handol-app`입니다.
 
-**처리.** 앱은 auth-relay를 거치지 않고 Keycloak에 로그인을 요청합니다(PKCE 포함). 로그인 화면은 `handol-app` 테마입니다. Apple 로그인은 앱이 Apple에서 받은 identity token을 Keycloak 토큰으로 바꾸는 방식(토큰 교환)을 지원합니다.
+**처리.** 앱은 auth-relay를 거치지 않고 Keycloak에 로그인을 요청합니다(PKCE 포함). 로그인 화면은 `handol-app` 테마입니다. Apple 로그인은 앱이 Apple에서 받은 identity token(Apple이 사용자를 확인해 주는 토큰)을 Keycloak 토큰으로 바꾸는 방식(토큰 교환)을 지원합니다.
 
-**결과.** 앱이 Keycloak의 토큰을 받고, API를 부를 때 `Authorization: Bearer` 헤더에 넣습니다.
+**결과.** 앱이 Keycloak의 토큰을 받습니다.
 
 **중요한 예외.** 토큰 교환으로 처음 가입하면 Keycloak의 가입 확인 화면이 나오지 않습니다.
 
 `handol-app` client 설정은 Keycloak DB에 있습니다. 앱의 토큰 저장과 갱신 방식은 이 레포에서 정하지 않습니다.
 
+## 로그인 뒤 서비스 호출
+
+**시작 조건.** 앱이나 챗봇 서버가 로그인한 사용자를 대신해 서비스 API를 부릅니다.
+
+**처리.**
+
+| 부르는 쪽 | 경로 | 사용자를 알리는 헤더 |
+| --- | --- | --- |
+| 앱 | 게이트웨이를 거쳐 handol-bff(앱 전용 서버)로 | `Authorization: Bearer <access token>` |
+| 챗봇 서버 | 게이트웨이를 거치지 않고 Docker 네트워크에서 서비스로 바로 | `Authorization: Bearer <access token>`과 `X-User-ID: <Keycloak 사용자 ID>` |
+
+- 게이트웨이는 요청을 전달할 뿐 토큰을 검증하지 않습니다.
+- 사용자와 권한은 요청을 받은 서비스가 확인합니다. 방식은 서비스마다 다릅니다. 해당 레포([static-info](https://github.com/teamSANDOL/sandol-static-info-service#주요-api), [meal](https://github.com/teamSANDOL/sandol_meal_service), [챗봇 서버](https://github.com/teamSANDOL/sandol_kakao_bot_service))를 봅니다.
+
+**토큰이 만료되면.** 챗봇 서버는 access token이 곧 만료되면 Keycloak에서 직접 갱신하고, 새 토큰으로 바꿔 저장합니다. refresh token도 쓸 수 없으면 사용자에게 다시 로그인하라고 안내합니다. auth-relay는 갱신에 관여하지 않습니다.
+
+모든 서비스가 따를 공통 확인 규칙은 [정해지지 않았습니다](README.md#정해지지-않음).
+
 ## 회원 탈퇴
 
 > **auth-relay가 멈추면 탈퇴가 막힙니다.** Keycloak은 auth-relay가 접수했다는 응답(202)을 받아야 사용자를 삭제합니다.
 
-**시작 조건.** `KC_REALM` realm의 사용자를 삭제할 때입니다. 사용자가 Keycloak 탈퇴 화면을 쓰는 경우와 관리자가 관리 API로 삭제하는 경우 모두 해당합니다. 탈퇴 화면은 realm 설정에서 Delete Account를 켜야 쓸 수 있습니다([sandol_user_service](https://github.com/teamSANDOL/sandol_user_service)).
+**시작 조건.** `KC_REALM` realm의 사용자를 삭제할 때입니다. 사용자가 Keycloak 탈퇴 화면을 쓰는 경우와 관리자가 관리 API로 삭제하는 경우 모두 해당합니다. 탈퇴 화면은 realm에서 Delete Account를 켜고, 기본 역할에 `account` client의 `delete-account`를 넣어야 쓸 수 있습니다([켜는 방법](https://github.com/teamSANDOL/sandol_user_service#keycloak-탈퇴-기능-켜기)).
 
 **처리.**
 
@@ -87,13 +105,13 @@ sequenceDiagram
         R-->>K: 접수
         K->>K: 사용자 삭제
         R->>K: 실제로 삭제됐는지 확인
-        R->>E: 푸시 기기 삭제, Apple 토큰 폐기, 카카오 연결 해제
+        R->>E: 푸시 기기 삭제(설정했을 때), Apple 토큰 폐기, 카카오 연결 해제
     else 202가 아니거나 응답 없음
         K->>K: 삭제 취소
     end
 ```
 
-**결과.** 계정이 삭제되고, 외부 서비스 정리는 auth-relay가 뒤에서 처리합니다. 실패하면 일정 기간 다시 시도합니다.
+**결과.** 계정이 삭제되고, 외부 서비스 정리는 auth-relay가 뒤에서 처리합니다. 푸시 기기는 auth-relay에 `HANDOL_BFF_INTERNAL_URL`을 설정했을 때만 지웁니다. 실패하면 일정 기간 다시 시도합니다.
 
 **중요한 예외.**
 
@@ -115,7 +133,7 @@ sequenceDiagram
 
 **중요한 예외.**
 
-- 그 사이 다시 가입하거나 연동한 계정은 건드리지 않습니다.
+- 그 사이 다시 가입하거나 연동한 계정은 연동 해제나 삭제를 하지 않습니다.
 - 일부 경우는 자동으로 삭제하지 않고 사람이 확인해야 합니다.
 - Apple의 이메일 전달 끔·켬은 계정 속성만 바꿉니다.
 

@@ -6,16 +6,15 @@
 
 ## 실행
 
-별도 서버에서 단독으로 띄우는 가장 짧은 방법입니다.
+레포를 받습니다. 서브모듈은 SSH 키가 없어도 받을 수 있는 명령입니다.
 
 ```bash
 git clone https://github.com/teamSANDOL/sandol-auth && cd sandol-auth
-git submodule update --init
-cp .env.example .env    # 값을 채우고 COMPOSE_FILE 줄은 지웁니다
-docker compose up -d
+git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init
+cp .env.example .env
 ```
 
-`up` 전에 auth-relay 설정 파일도 필요합니다. 필요한 파일, 같은 서버에서 띄우는 방법, 주의할 점은 [deploy.md](docs/operations/deploy.md)를 봅니다.
+**아직 `docker compose up`을 하면 뜨지 않습니다.** [deploy.md](docs/operations/deploy.md)를 따라 [필요한 파일](docs/operations/deploy.md#필요한-파일)을 준비하고, 배치에 맞는 방법으로 띄웁니다.
 
 ## 문서
 

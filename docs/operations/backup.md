@@ -14,7 +14,29 @@
 docker compose run --rm db-backup
 ```
 
-덤프를 되돌리는 명령은 [server-move.md](server-move.md)의 복원 단계(`pg_restore`)를 봅니다. 운영 중인 서버에서는 먼저 `docker compose stop keycloak auth-relay postgres-exporter-keycloak`으로 멈추고, `keycloak-db`는 켜 둡니다. 복원하면 덤프 뒤의 변경은 사라집니다.
+## 덤프로 되돌리기
+
+> **경고.** 지금 데이터를 지우고 덤프의 내용으로 바꿉니다. 덤프 뒤의 변경은 사라집니다.
+
+```bash
+# 1. 되돌릴 덤프를 백업 폴더 밖에 복사합니다. 새로 백업하면 오래된 폴더가 지워질 수 있습니다
+sudo install -m 600 -o "$USER" <백업 폴더>/<UTC 시각>/keycloak.dump ~/restore.dump
+
+# 2. 멈춘 뒤 지금 상태를 백업합니다. keycloak-db는 켜 둡니다
+docker compose stop keycloak auth-relay postgres-exporter-keycloak
+docker compose run --rm db-backup
+```
+
+3. [복원 명령](#복원-명령)을 실행합니다. `exit=0`이 아니면 다시 올리지 말고, 2번에서 만든 백업으로 같은 명령을 실행해 되돌립니다.
+4. `docker compose up -d`로 다시 올리고 로그인을 확인합니다. 끝나면 `~/restore.dump`를 지웁니다.
+
+### 복원 명령
+
+```bash
+docker cp ~/restore.dump keycloak-db:/tmp/restore.dump
+docker exec keycloak-db sh -c 'pg_restore -U "$POSTGRES_USER" -d keycloak --clean --if-exists --exit-on-error /tmp/restore.dump; echo exit=$?'
+docker exec keycloak-db rm /tmp/restore.dump
+```
 
 ## realm export / import
 
@@ -35,7 +57,7 @@ docker compose -f docker-compose.auth-bak.yml down          # -v 금지
 docker compose -f docker-compose.auth-restore.yml up --abort-on-container-exit --exit-code-from keycloak
 docker compose -f docker-compose.auth-restore.yml down      # -v 금지
 
-# 끝나면 운영 스택을 다시 올립니다 (같은 서버 배치이고 COMPOSE_FILE이 없으면 -f 두 개를 지정)
+# 끝나면 운영 스택을 다시 올립니다
 docker compose up -d
 ```
 

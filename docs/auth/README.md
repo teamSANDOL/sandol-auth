@@ -13,7 +13,7 @@
 | 게이트웨이 | 공개 경로를 Keycloak과 auth-relay로 전달 | 토큰 검증 | 미정 |
 | 각 서비스 | 자기 API의 사용자 확인과 권한 판단 | 계정과 비밀번호 관리 | 미정 |
 
-realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등록한 앱), 외부 계정 제공자 설정은 레포의 파일이 아니라 Keycloak DB에 있습니다.
+realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등록한 앱), 외부 계정 제공자 설정의 실제 적용값은 Keycloak DB에 있습니다. 레포의 realm 파일은 [새 Keycloak을 준비](../operations/deploy.md#새-keycloak-준비)할 때만 쓰며 운영 설정과 다를 수 있습니다.
 
 ## 접속 경로
 
@@ -51,10 +51,9 @@ auth-relay API 명세의 원본은 auth-relay의 [OpenAPI](https://github.com/te
 
 ### 지금
 
-- 로그인한 사용자를 API에서 확인하는 방식은 서비스마다 다릅니다. 각 서비스의 방식은 해당 레포 문서를 봅니다.
-- 게이트웨이는 토큰을 검증하지 않습니다.
+[로그인 뒤 서비스 호출](flows.md#로그인-뒤-서비스-호출)에 있습니다.
 
 ### 정해지지 않음
 
-- 통일 방식(`X-User-ID` 헤더, JWKS를 이용한 서비스별 토큰 검증, 게이트웨이 검증)은 팀이 정하지 않았습니다.
+- 통일 방식(`X-User-ID` 헤더, Keycloak이 공개하는 검증용 키인 JWKS를 이용한 서비스별 토큰 검증, 게이트웨이 검증)은 팀이 정하지 않았습니다.
 - 이 레포는 그 방식을 정하지 않습니다.

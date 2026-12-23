@@ -11,6 +11,8 @@
 | `postgres-exporter-keycloak` | Prometheus용 DB 지표 |
 | `sandol-auth-alloy` | 별도 서버에서만 켭니다. 로그와 컨테이너 지표를 메인 서버로 보냅니다 |
 
+`docker compose` 명령에는 컨테이너 이름이 아니라 서비스 이름을 씁니다. 둘이 다른 것은 `db-backup`(`sandol-auth-db-backup`)과 `alloy`(`sandol-auth-alloy`)입니다.
+
 기동 순서는 다음과 같습니다.
 
 1. `keycloak-db`가 healthy가 됩니다.
@@ -24,7 +26,7 @@
 
 | 항목 | 별도 서버 (기본 compose만) | 같은 서버 (colocated 파일 추가) |
 | --- | --- | --- |
-| 다른 서비스와의 연결 | 메인 서버에서 인증 서버의 포트로 접속 | 루트 프로젝트의 Docker 네트워크를 함께 사용 |
+| 다른 서비스와의 연결 | 메인 서버에서 인증 서버의 포트로 접속 | 루트 프로젝트(다른 서비스를 띄우는 `tuk_sandol_team` compose)의 Docker 네트워크를 함께 사용 |
 | Keycloak 볼륨 | 없으면 새로 만듭니다(빈 Keycloak) | 기존 볼륨이 없으면 오류로 멈춥니다 |
 | `AUTH_BIND_ADDR` | 메인 서버가 닿는 주소 | 기본값(루프백) |
 | alloy | 켭니다 | 켜지 않습니다(루트가 이미 수집) |
@@ -88,27 +90,44 @@ docker compose up -d
 bash scripts/create-pg-exporter-role.sh   # 새 DB라면 한 번. DB 지표용 계정을 만듭니다
 ```
 
-- 볼륨이 없으면 **새 Keycloak**이 만들어집니다. 기존 데이터를 옮길 때는 먼저 [server-move.md](server-move.md)를 따릅니다.
+- 볼륨이 없으면 **빈 Keycloak**이 만들어집니다. [새 Keycloak 준비](#새-keycloak-준비)가 필요합니다. 기존 데이터를 옮길 때는 먼저 [server-move.md](server-move.md)를 따릅니다.
 - 8080·8000·9187 포트는 메인 서버에서만 접속할 수 있게 방화벽을 설정합니다. 공개하면 안 됩니다.
+
+## 새 Keycloak 준비
+
+빈 Keycloak에는 `Sandori` realm이 없습니다. 서브모듈의 `sandol_user_service/base_data/Sandori-realm.json`을 시작점으로 [import](backup.md#realm-export--import)합니다.
+
+이 파일에는 카카오·Apple 로그인 설정과 앱의 client(`handol-app`)가 없습니다. 관리 콘솔에서 추가하고, client secret은 새로 발급해 쓰는 서비스에 넣습니다. auth-relay에 필요한 설정은 [운영 확인 목록](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/operations.md#운영-확인-목록)에 있습니다.
 
 ## 같은 서버에서 기동
 
-루트 프로젝트(`tuk_sandol_team`)가 만든 네트워크와 Keycloak 볼륨이 있어야 합니다. 실제 이름은 `docker network ls`, `docker volume ls`로 확인해 `.env`에 맞춥니다.
+루트가 만든 네트워크와 기존 Keycloak 볼륨이 있어야 합니다. 볼륨은 지금 루트 compose가 만들지 않습니다. 실제 이름은 `docker network ls`, `docker volume ls`로 확인해 `.env`에 맞춥니다.
 
-1. 이 레포를 먼저 올립니다. `.env`에 `COMPOSE_FILE` 줄이 있으면 `docker compose up -d`로 충분합니다. 없으면 다음 명령을 씁니다.
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.colocated.yml up -d
-   ```
+이 폴더의 `docker compose` 명령은 `.env`에 `COMPOSE_FILE` 줄이 있다고 봅니다(`.env.example`의 기본값). 없으면 명령마다 `docker compose -f docker-compose.yml -f docker-compose.colocated.yml`로 시작합니다.
+
+1. 이 레포를 먼저 올립니다: `docker compose up -d`
 2. Keycloak이 healthy가 된 뒤 루트 프로젝트를 올립니다.
 
 ## 루트를 내려야 할 때
 
-이 레포의 컨테이너가 루트 네트워크에 붙어 있어, 루트만 먼저 내리면 네트워크 삭제에서 실패합니다. 다음 순서를 지킵니다.
+이 레포의 컨테이너가 루트 네트워크를 쓰고, 그 네트워크는 루트의 `down`에서 지워집니다. 다음 순서를 지킵니다.
 
-1. 이 레포: `docker compose -f docker-compose.yml -f docker-compose.colocated.yml down`
+1. 이 레포: `docker compose down`
 2. 루트: `docker compose down`
-3. 이 레포: `docker compose up -d` 후 healthy 대기 (`COMPOSE_FILE`이 없으면 `-f` 두 개를 지정)
-4. 루트: `docker compose up -d`
+3. 루트: `docker compose up --no-start` (네트워크와 컨테이너를 만들기만 합니다. 빠뜨리면 다음 단계가 네트워크를 찾지 못해 멈춥니다)
+4. 이 레포: `docker compose up -d` 후 Keycloak이 healthy가 될 때까지 대기
+5. 루트: `docker compose up -d`
+
+## auth-relay 갱신
+
+서브모듈을 받은 뒤 이미지를 다시 빌드해야 합니다. 빌드하지 않으면 옛 이미지로 뜹니다.
+
+```bash
+git pull
+git submodule update --init sandol-auth-relay
+docker compose build auth-relay
+docker compose up -d auth-relay
+```
 
 ## 주의
 
