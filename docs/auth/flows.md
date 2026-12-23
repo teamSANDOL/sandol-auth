@@ -1,5 +1,14 @@
 # 로그인·탈퇴 흐름
 
+## 꼭 지킬 규칙
+
+여러 서비스에 걸친 규칙입니다. auth-relay에서는 AI 세션이 시작될 때 이 절만 불러옵니다. 제목을 바꾸지 말고 짧게 유지합니다.
+
+- 게이트웨이는 토큰을 검증하지 않습니다. 사용자와 권한은 요청을 받은 서비스가 확인합니다. 모든 서비스가 따를 확인 방식은 [정해지지 않았으므로](https://github.com/teamSANDOL/sandol-auth/blob/main/docs/auth/README.md#정해지지-않음), 새로 만들 때는 고른 방식을 사람에게 알립니다.
+- 토큰의 issuer는 항상 [공개 주소](https://github.com/teamSANDOL/sandol-auth/blob/main/docs/auth/README.md#issuer)입니다. 내부 주소로 Keycloak을 불러도 바뀌지 않으므로, 내부 주소로 만든 값과 비교하지 않습니다.
+- 서비스끼리 주고받는 요청의 형식, 서명, 비밀을 바꾸면 양쪽을 함께 바꿉니다.
+- 이 문서의 흐름이나 규칙이 바뀌는 변경은 [인증 변경 절차](https://github.com/teamSANDOL/sandol-auth/blob/main/docs/auth/README.md#인증-변경-절차)를 따릅니다.
+
 ## 용어
 
 | 용어 | 뜻 |
@@ -78,12 +87,9 @@ sequenceDiagram
 | 앱 | 게이트웨이를 거쳐 공지·학식·static-info(정적 정보)와 handol-bff(앱 전용 서버)로 | 로그인했으면 `Authorization: Bearer <access token>`. 일부 공개 조회에는 붙이지 않음 |
 | 챗봇 서버 | 게이트웨이를 거치지 않고 Docker 네트워크에서 서비스로 바로 | `Authorization: Bearer <access token>`과 `X-User-ID: <Keycloak 사용자 ID>` |
 
-- 게이트웨이는 요청을 전달할 뿐 토큰을 검증하지 않습니다.
-- 사용자와 권한은 요청을 받은 서비스가 확인합니다. 방식은 서비스마다 다릅니다. 해당 레포([static-info](https://github.com/teamSANDOL/sandol-static-info-service#주요-api), [meal](https://github.com/teamSANDOL/sandol_meal_service), [챗봇 서버](https://github.com/teamSANDOL/sandol_kakao_bot_service))를 봅니다.
+사용자는 요청을 받은 서비스가 [확인합니다](#꼭-지킬-규칙). 방식은 서비스마다 다릅니다. 해당 레포([static-info](https://github.com/teamSANDOL/sandol-static-info-service#주요-api), [meal](https://github.com/teamSANDOL/sandol_meal_service), [챗봇 서버](https://github.com/teamSANDOL/sandol_kakao_bot_service))를 봅니다.
 
 **토큰이 만료되면.** 챗봇 서버는 access token이 곧 만료되면 Keycloak에서 직접 갱신하고, 새 토큰으로 바꿔 저장합니다. refresh token도 쓸 수 없으면 사용자에게 다시 로그인하라고 안내합니다. auth-relay는 갱신에 관여하지 않습니다.
-
-모든 서비스가 따를 공통 확인 규칙은 [정해지지 않았습니다](README.md#정해지지-않음).
 
 ## 회원 탈퇴
 

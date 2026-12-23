@@ -4,8 +4,8 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [auth/README.md](auth/README.md) | 책임 구분, 접속 경로, issuer, 로그인 뒤 사용자 확인 |
-| [auth/flows.md](auth/flows.md) | 로그인, 탈퇴, 연동 해제 흐름 |
+| [auth/README.md](auth/README.md) | 책임 구분, 접속 경로, issuer, 로그인 뒤 사용자 확인, 인증 변경 절차 |
+| [auth/flows.md](auth/flows.md) | 꼭 지킬 규칙, 로그인, 탈퇴, 연동 해제 흐름 |
 | [operations/deploy.md](operations/deploy.md) | 구성, 배치, 설정, 기동 |
 | [operations/backup.md](operations/backup.md) | 백업, realm export/import |
 | [operations/server-move.md](operations/server-move.md) | 새 서버로 이전, 실패 시 복귀 |
