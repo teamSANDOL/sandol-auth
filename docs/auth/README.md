@@ -28,6 +28,8 @@ realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등�
 | `/relay/health` | auth-relay | 상태 확인 |
 | `/login-complete/` | 게이트웨이 정적 화면 | 챗봇 로그인 완료 |
 
+운영에서는 `https://auth.handol.app/`으로도 Keycloak에 접속합니다.
+
 ### 내부 경로
 
 | 주소 | 용도 |
@@ -41,7 +43,11 @@ realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등�
 
 ## issuer
 
-issuer는 토큰을 발급한 곳을 나타내는 주소입니다. `<KC_PUBLIC_URL>/realms/<KC_REALM>`이며 기본값은 `https://sandori.kr/auth/realms/Sandori`입니다. 요청이 어느 경로로 들어와도 바뀌지 않습니다. 설정값을 바꾸면 기존 토큰의 issuer와 달라져 다시 로그인해야 합니다.
+issuer는 토큰을 발급한 곳을 나타내는 주소입니다. `<KC_PUBLIC_URL>/realms/<KC_REALM>`이며, 요청이 어느 경로로 들어와도 바뀌지 않습니다. 설정값을 바꾸면 기존 토큰의 issuer와 달라져 다시 로그인해야 합니다.
+
+운영 issuer는 `https://auth.handol.app/realms/Handol`입니다.
+
+> **주의.** compose와 `.env.example`의 기본값(`https://sandori.kr/auth`, `Sandori`)은 옛 값입니다. 운영에서는 `.env`에 `KC_PUBLIC_URL=https://auth.handol.app`과 `KC_REALM=Handol`을 반드시 설정합니다.
 
 ## API 명세
 

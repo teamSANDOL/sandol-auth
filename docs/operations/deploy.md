@@ -65,7 +65,7 @@ git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init
 
 ## 필요한 파일
 
-`.env`의 값은 `.env.example`의 설명을 봅니다. 그 밖에 다음이 필요합니다.
+`.env`의 값은 `.env.example`의 설명을 봅니다. `KC_PUBLIC_URL`과 `KC_REALM`은 기본값이 옛 값이므로 반드시 [운영 값](../auth/README.md#issuer)으로 설정합니다. 그 밖에 다음이 필요합니다.
 
 | 파일 | 내용 |
 | --- | --- |

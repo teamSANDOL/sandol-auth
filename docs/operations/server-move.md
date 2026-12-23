@@ -97,7 +97,8 @@ docker compose up -d
 - 새 서버: `docker compose exec auth-relay curl -fsS http://localhost:8000/relay/health`
 - 새 서버: `ss -ltn | grep -E ':(8080|8000|9187)\b'`의 주소가 `<인증IP>`
 - 메인 서버: `curl -fsS http://<인증IP>:8000/relay/health`
-- 공개 `/auth/realms/Sandori/.well-known/openid-configuration`과 `/relay/health`가 200이고 `issuer`가 그대로
+- `<운영 issuer>/.well-known/openid-configuration`이 200이고 `issuer`가 [운영 issuer](../auth/README.md#issuer)와 같음
+- 공개 `/relay/health`가 200
 - 공개 `/relay/issue_login_link`에 형식이 맞는 본문을 서명 없이 보내면 401(본문이 틀리면 422)
 - 챗봇 서버 컨테이너에서 `AUTH_RELAY_URL`의 `/issue_login_link`가 405 또는 422
 - Prometheus에서 `up{db="keycloak"}`가 1
