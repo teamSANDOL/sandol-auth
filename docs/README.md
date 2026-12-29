@@ -4,6 +4,8 @@
 
 | 문서 | 내용 |
 | --- | --- |
+| [onboarding.md](onboarding.md) | **처음 온 사람이 볼 문서.** 전체 그림, 읽는 순서, 실행, 첫 작업 |
+| [conventions.md](conventions.md) | 브랜치, 커밋, PR, 서브모듈 갱신, 문서 쓰기 (예시안) |
 | [auth/README.md](auth/README.md) | 책임 구분, 접속 경로, issuer, 로그인 뒤 사용자 확인, 인증 변경 절차 |
 | [auth/flows.md](auth/flows.md) | 꼭 지킬 규칙, 로그인, 탈퇴, 연동 해제 흐름 |
 | [operations/deploy.md](operations/deploy.md) | 구성, 배치, 공개 주소가 닿는 길, 설정, 기동 |

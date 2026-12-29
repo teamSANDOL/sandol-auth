@@ -18,6 +18,8 @@ cp .env.example .env
 
 ## 문서
 
+- [처음 온 사람을 위한 안내](docs/onboarding.md)
+- [작업 규칙](docs/conventions.md)
 - [문서 목록](docs/README.md)
 - [인증 개요](docs/auth/README.md)
 - [로그인·탈퇴 흐름](docs/auth/flows.md)
