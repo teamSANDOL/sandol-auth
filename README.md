@@ -3,6 +3,13 @@
 산돌이 인증 스택(Keycloak, Keycloak DB, auth-relay)을 독립 compose 프로젝트(`name: sandol-auth`)로 운영하는 레포입니다.
 루트 레포 [tuk_sandol_team](https://github.com/teamSANDOL/tuk_sandol_team)에서 분리했으며(TASK-185), Keycloak을 별도 서버로 옮길 때 새 서버에서 이 레포만 clone해 띄우는 것이 목적입니다.
 
+## 문서
+
+| 알고 싶은 것 | 문서 |
+| --- | --- |
+| 로그인과 탈퇴가 처리되는 과정, 서비스별 책임 | [docs/auth/README.md](docs/auth/README.md) |
+| auth-relay의 API와 내부 동작 | [sandol-auth-relay](https://github.com/teamSANDOL/sandol-auth-relay#readme) |
+
 ## 구성
 
 | 서비스 | 컨테이너 | 설명 |
