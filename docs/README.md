@@ -14,4 +14,4 @@
 | 서비스 | 하는 일 | 문서 |
 | --- | --- | --- |
 | sandol-auth-relay | 챗봇 로그인 중계, 탈퇴·연동 해제 처리 | [연동 계약](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/api.md), [내부 동작](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/architecture.md), [설정과 운영 확인](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/operations.md), [API 명세](https://github.com/teamSANDOL/sandol-auth-relay/blob/main/docs/openapi.json) |
-| sandol_user_service | Keycloak 테마, Keycloak 확장(Apple 로그인, 회원 탈퇴) | [레포](https://github.com/teamSANDOL/sandol_user_service) |
+| sandol_user_service | Keycloak 테마, Keycloak 확장(Apple 로그인, 회원 탈퇴) | [Keycloak과 레포 구조](https://github.com/teamSANDOL/sandol_user_service/blob/main/docs/architecture.md), [로그인 테마](https://github.com/teamSANDOL/sandol_user_service/blob/main/docs/keycloak-login-themes.md), [회원 탈퇴 확장](https://github.com/teamSANDOL/sandol_user_service/blob/main/docs/account-deletion.md) |

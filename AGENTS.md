@@ -8,8 +8,9 @@
 | --- | --- |
 | 인증 흐름, 책임 | `docs/auth/flows.md`, `docs/auth/README.md` |
 | 배포, 설정 | `docs/operations/deploy.md` |
-| 백업, 서버 이전 | `docs/operations/backup.md`, `docs/operations/server-move.md` |
+| 백업, 복원 | `docs/operations/backup.md` |
 | auth-relay | `sandol-auth-relay/AGENTS.md` |
+| Keycloak 테마와 확장 | `sandol_user_service/AGENTS.md` |
 
 ## 규칙
 

@@ -95,7 +95,7 @@ sequenceDiagram
 
 > **auth-relay가 멈추면 탈퇴가 막힙니다.** Keycloak은 auth-relay가 접수했다는 응답(202)을 받아야 사용자를 삭제합니다.
 
-**시작 조건.** `KC_REALM` realm의 사용자를 삭제할 때입니다. 사용자가 Keycloak 탈퇴 화면을 쓰는 경우와 관리자가 관리 API로 삭제하는 경우 모두 해당합니다. 탈퇴 화면은 realm에서 Delete Account를 켜고, 기본 역할에 `account` client의 `delete-account`를 넣어야 쓸 수 있습니다([켜는 방법](https://github.com/teamSANDOL/sandol_user_service#keycloak-탈퇴-기능-켜기)).
+**시작 조건.** `KC_REALM` realm의 사용자를 삭제할 때입니다. 사용자가 Keycloak 탈퇴 화면을 쓰는 경우와 관리자가 관리 API로 삭제하는 경우 모두 해당합니다. 탈퇴 화면은 realm에서 Delete Account를 켜고, 기본 역할에 `account` client의 `delete-account`를 넣어야 쓸 수 있습니다([켜는 방법](https://github.com/teamSANDOL/sandol_user_service/blob/main/docs/account-deletion.md#keycloak-탈퇴-기능-켜기)).
 
 **처리.**
 
