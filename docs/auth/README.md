@@ -25,21 +25,15 @@ realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등�
 | `/relay/login/…`, `/relay/oidc/callback` | auth-relay | 챗봇 로그인 |
 | `/relay/issue_login_link` | auth-relay | 로그인 링크 발급 (서명 필수) |
 | `/relay/webhooks/…` | auth-relay | 카카오·Apple이 보내는 알림 |
-| `/relay/health` | auth-relay | 상태 확인 |
 | `/login-complete/` | 게이트웨이 정적 화면 | 챗봇 로그인 완료 |
 
 운영의 공개 인증 주소는 `https://auth.handol.app/`입니다. `/auth` 없이 씁니다(예: `https://auth.handol.app/realms/Handol`). NPM이 앞에 `/auth/`를 붙여 게이트웨이로 보내므로 위 표의 `/auth/` 경로를 거칩니다. [닿는 길](../operations/deploy.md#authhandolapp이-keycloak에-닿는-길)
 
-### 내부 경로
+### 내부에서 접속할 때
 
-| 주소 | 용도 |
-| --- | --- |
-| `http://keycloak:8080/auth` | 같은 Docker 네트워크에서 Keycloak 호출 |
-| `http://auth-relay:8000/relay` | 같은 Docker 네트워크에서 auth-relay 호출 |
-| `/relay/internal/account-deletions` | Keycloak이 auth-relay에 탈퇴를 전달하는 전용 경로. 공개 경로로 부르면 거절합니다 |
-| `postgres-exporter-keycloak:9187` | Prometheus 수집 |
+서비스는 주소를 코드에 적지 않고 환경 변수로 받습니다. Keycloak은 `KC_INTERNAL_URL`, auth-relay는 `AUTH_RELAY_URL`입니다. 값은 배치에 따라 다르며 [배포 문서](../operations/deploy.md#메인-서버에서-맞출-값)에 있습니다.
 
-별도 서버에서는 서비스 이름 대신 인증 서버의 주소를 씁니다. 포트를 여는 범위는 [deploy.md](../operations/deploy.md)에 있습니다.
+내부 주소로 접속해도 토큰의 issuer는 [공개 주소](#issuer)입니다.
 
 ## issuer
 
