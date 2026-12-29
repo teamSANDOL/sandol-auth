@@ -31,7 +31,12 @@ realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등�
 
 ### 내부에서 접속할 때
 
-서비스는 주소를 코드에 적지 않고 환경 변수로 받습니다. Keycloak은 `KC_INTERNAL_URL`, auth-relay는 `AUTH_RELAY_URL`입니다. 값은 배치에 따라 다르며 [배포 문서](../operations/deploy.md#메인-서버에서-맞출-값)에 있습니다.
+서비스는 주소를 코드에 적지 않고 환경 변수로 받습니다.
+
+- Keycloak: 루트 `.env`의 `KC_INTERNAL_URL`에 한 번만 적습니다. 루트 compose가 서비스마다 쓰는 변수(예: `KC_JWKS_URL`)로 넣어 줍니다.
+- auth-relay: 챗봇 서버 `.env`의 `AUTH_RELAY_URL`에 적습니다.
+
+값은 배치에 따라 다르며 [배포 문서](../operations/deploy.md#메인-서버에서-맞출-값)에 있습니다.
 
 내부 주소로 접속해도 토큰의 issuer는 [공개 주소](#issuer)입니다.
 
