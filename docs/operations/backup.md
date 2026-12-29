@@ -40,6 +40,14 @@ docker exec keycloak-db sh -c 'pg_restore -U "$POSTGRES_USER" -d keycloak --clea
 docker exec keycloak-db rm /tmp/restore.dump
 ```
 
+## 탈퇴 기록
+
+`${SANDOL_DATA_DIR}/auth-relay/deletions/`에는 끝나지 않은 탈퇴 처리가 있습니다. 자동 백업에는 들어가지 않습니다.
+
+- 복사하기 전에 `docker compose stop auth-relay`로 멈춥니다.
+- 되돌릴 때는 기존 폴더 위에 덮어쓰지 않습니다. 저장소 파일이 섞입니다. 기존 폴더의 이름을 바꾸고, 복사본을 폴더째 그 자리에 둡니다.
+- `SANDOL_DELETION_KEY`가 기록을 만들 때와 다르면 읽지 못합니다.
+
 ## realm export / import
 
 > **경고.** 두 작업은 운영 Keycloak DB 볼륨을 직접 씁니다. 그동안 로그인할 수 없습니다. import는 같은 이름의 realm을 파일 내용으로 **덮어씁니다.** 먼저 덤프를 만들어 둡니다.

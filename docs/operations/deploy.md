@@ -33,8 +33,13 @@
 
 ```mermaid
 flowchart LR
-    U[사용자] --> GW[게이트웨이]
-    BOT[챗봇 서버] --> RL
+    U[사용자] -->|HTTPS| NPM[NPM 리버스 프록시]
+    subgraph MAIN[메인 서버 tuk_sandol_team]
+        GW[게이트웨이]
+        BOT[챗봇 서버]
+    end
+    NPM --> GW
+    BOT --> RL
     subgraph AUTH[sandol-auth]
         KC[keycloak]
         RL[auth-relay]
@@ -47,7 +52,22 @@ flowchart LR
     KC --> DB
 ```
 
+그림은 별도 서버 배치입니다. 같은 서버 배치에서는 두 묶음이 한 서버의 Docker 네트워크로 이어집니다.
+
 별도 서버에서 챗봇 서버는 인증 서버의 주소나 공개 HTTPS 경로로 접속합니다.
+
+### `auth.handol.app`이 Keycloak에 닿는 길
+
+NPM은 `auth.handol.app`을 인증 서버로 바로 보내지 않습니다. 경로 앞에 `/auth/`를 붙여 메인 서버의 게이트웨이로 보내고, 게이트웨이가 `KEYCLOAK_UPSTREAM`의 Keycloak으로 넘깁니다. 메인 서버의 게이트웨이가 멈추면 로그인도 멈춥니다.
+
+```text
+auth.handol.app/realms/Handol
+  -> NPM (/auth/를 앞에 붙임)
+  -> 게이트웨이 /auth/realms/Handol
+  -> Keycloak /auth/realms/Handol
+```
+
+`/auth`는 Keycloak의 기준 경로(`KC_HTTP_RELATIVE_PATH`)입니다. 공개 주소에는 쓰지 않지만 게이트웨이와 내부 주소에서는 씁니다.
 
 ## 서브모듈 받기
 
@@ -90,8 +110,26 @@ docker compose up -d
 bash scripts/create-pg-exporter-role.sh   # 새 DB라면 한 번. DB 지표용 계정을 만듭니다
 ```
 
-- 볼륨이 없으면 **빈 Keycloak**이 만들어집니다. [새 Keycloak 준비](#새-keycloak-준비)가 필요합니다. 기존 데이터를 옮길 때는 먼저 [server-move.md](server-move.md)를 따릅니다.
+- 볼륨이 없으면 **빈 Keycloak**이 만들어집니다. [새 Keycloak 준비](#새-keycloak-준비)가 필요합니다. 기존 데이터가 있으면 [덤프로 복원](backup.md#덤프로-되돌리기)합니다.
 - 8080·8000·9187 포트는 메인 서버에서만 접속할 수 있게 방화벽을 설정합니다. 공개하면 안 됩니다.
+
+### 메인 서버에서 맞출 값
+
+| 파일 | 변수 | 값 |
+| --- | --- | --- |
+| 루트 `.env` | `KEYCLOAK_UPSTREAM` | `<인증IP>:8080` |
+| 루트 `.env` | `AUTH_RELAY_UPSTREAM` | `<인증IP>:8000` |
+| 루트 `.env` | `KC_INTERNAL_URL` | `http://<인증IP>:8080/auth` |
+| 루트 `.env` | `BFF_INTERNAL_ALLOWED_IPS` (handol-bff를 쓸 때) | `<인증IP>` |
+| 챗봇 서버 `.env` | `AUTH_RELAY_URL` | `http://<인증IP>:8000/relay` 또는 공개 HTTPS의 `/relay` |
+| 루트 compose | loki 3100, prometheus 9090 | `<인증IP>`만 접속하도록 공개 |
+| 루트 `config/monitoring/targets/keycloak.yml` | exporter target | `<인증IP>:9187` |
+
+handol-bff를 쓰면 `sandol-auth-relay/.env`의 `HANDOL_BFF_INTERNAL_URL`에 메인 서버 게이트웨이의 `/bff` 주소를 넣습니다. NPM을 거치지 않는 주소여야 합니다.
+
+## 바뀐 `.env` 반영
+
+`docker compose up -d <서비스>`로 컨테이너를 다시 만듭니다. `docker compose restart`는 바뀐 값을 읽지 않습니다.
 
 ## 새 Keycloak 준비
 

@@ -6,7 +6,7 @@
 
 | 대상 | 맡는 것 | 맡지 않는 것 | 담당자 |
 | --- | --- | --- | --- |
-| sandol-auth (이 레포) | 인증 서버의 배치, 기동, 백업, 서버 이전 | 각 서비스의 내부 동작 | 미정 |
+| sandol-auth (이 레포) | 인증 서버의 배치, 기동, 백업 | 각 서비스의 내부 동작 | 미정 |
 | Keycloak | 계정, 로그인 화면, 토큰 발급, 외부 계정(카카오·Apple) 연결 | 챗봇 사용자와 계정의 연결 정보 저장 | 미정 |
 | auth-relay | 챗봇 로그인 중계, 탈퇴 뒤처리, 앱 밖 연동 해제 처리 | 계정 저장, 앱 로그인 | 미정 |
 | sandol_user_service | Keycloak 테마와 확장(Apple 로그인, 회원 탈퇴) | Keycloak 기동과 운영 | 미정 |
@@ -28,7 +28,7 @@ realm(사용자와 설정을 묶는 Keycloak의 단위), client(Keycloak에 등�
 | `/relay/health` | auth-relay | 상태 확인 |
 | `/login-complete/` | 게이트웨이 정적 화면 | 챗봇 로그인 완료 |
 
-운영에서는 `https://auth.handol.app/`으로도 Keycloak에 접속합니다.
+운영의 공개 인증 주소는 `https://auth.handol.app/`입니다. `/auth` 없이 씁니다(예: `https://auth.handol.app/realms/Handol`). NPM이 앞에 `/auth/`를 붙여 게이트웨이로 보내므로 위 표의 `/auth/` 경로를 거칩니다. [닿는 길](../operations/deploy.md#authhandolapp이-keycloak에-닿는-길)
 
 ### 내부 경로
 
